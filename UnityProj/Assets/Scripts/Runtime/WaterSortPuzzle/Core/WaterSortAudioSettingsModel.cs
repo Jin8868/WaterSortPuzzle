@@ -18,6 +18,19 @@ namespace Game.WaterSortPuzzle
         private bool m_isLoaded; // 是否已完成首次加载。
         private bool m_isDirty; // 当前设置是否有未保存的改动。
 
+        internal bool GMUnlocked => m_settings.GMUnlocked;
+
+        internal bool UnlockGM()
+        {
+            // 只有设置文件写入成功后才对本次解锁给出成功反馈。
+            m_settings.GMUnlocked = true;
+            m_isDirty = true;
+            Save();
+            if (m_isDirty)
+                m_settings.GMUnlocked = false;
+            return m_settings.GMUnlocked;
+        }
+
         internal float BGMVolume => m_settings.BGMVolume;
 
         internal float SFXVolume => m_settings.SFXVolume;
@@ -182,6 +195,9 @@ namespace Game.WaterSortPuzzle
 
             /// <summary>是否开启音效。</summary>
             public bool SFXEnabled = true;
+
+            /// <summary>是否已通过设置页密码解锁 GM。</summary>
+            public bool GMUnlocked;
         }
     }
 }

@@ -8,6 +8,7 @@ namespace Game.UI
 {
     public sealed class SettingsUIController : UIController<SettingsUIView>
     {
+        private const string REDEMPTIONCODE = "HZJ666"; // 本项目设置页的兑换码。
         private WaterSortAudioSettingsModel m_settings; // 当前使用的音频设置模型。
 
         protected override void OnCreate()
@@ -16,6 +17,8 @@ namespace Game.UI
             m_settings = ModelManager.Instance.Get<WaterSortAudioSettingsModel>();
             View.ApplicationSuspended += SaveSettings;
             View.CloseButton.onClick.AddListener(HandleClose);
+            if (View.ConfirmButton != null)
+                View.ConfirmButton.onClick.AddListener(SubmitCode);
             View.BGMSlider.onValueChanged.AddListener(HandleBGMVolumeChanged);
             View.SFXSlider.onValueChanged.AddListener(HandleSFXVolumeChanged);
             View.BGMToggle.onValueChanged.AddListener(HandleBGMEnabledChanged);
@@ -42,6 +45,8 @@ namespace Game.UI
         {
             View.ApplicationSuspended -= SaveSettings;
             View.CloseButton.onClick.RemoveListener(HandleClose);
+            if (View.ConfirmButton != null)
+                View.ConfirmButton.onClick.RemoveListener(SubmitCode);
             View.BGMSlider.onValueChanged.RemoveListener(HandleBGMVolumeChanged);
             View.SFXSlider.onValueChanged.RemoveListener(HandleSFXVolumeChanged);
             View.BGMToggle.onValueChanged.RemoveListener(HandleBGMEnabledChanged);
@@ -50,6 +55,15 @@ namespace Game.UI
 
         private void DisplaySettings()
         {
+            if (View.RedemptionCode != null)
+            {
+                View.RedemptionCode.SetTextWithoutNotify(string.Empty);
+                View.RedemptionCode.interactable = !m_settings.GMUnlocked && View.ConfirmButton != null;
+                if (View.ConfirmButton != null)
+                    View.ConfirmButton.interactable = !m_settings.GMUnlocked;
+                View.PasswordPrompt.text = m_settings.GMUnlocked ? "已兑换" : "输入兑换码";
+            }
+
             // 从已加载的设置恢复控件，避免初始化触发写入。
             View.BGMSlider.SetValueWithoutNotify(m_settings.BGMVolume);
             View.SFXSlider.SetValueWithoutNotify(m_settings.SFXVolume);
@@ -61,6 +75,26 @@ namespace Game.UI
             View.SFXVolumeLabel.text = FormatVolume(m_settings.SFXVolume);
             View.BGMStateLabel.text = FormatState(m_settings.BGMEnabled);
             View.SFXStateLabel.text = FormatState(m_settings.SFXEnabled);
+        }
+
+        private void SubmitCode()
+        {
+            string code = View.RedemptionCode.text;
+            if (string.IsNullOrEmpty(code) || m_settings.GMUnlocked)
+                return;
+
+            // 清掉输入内容，通过占位文字反馈验证和存档结果。
+            View.RedemptionCode.SetTextWithoutNotify(string.Empty);
+            if (code != REDEMPTIONCODE)
+            {
+                View.PasswordPrompt.text = "兑换码无效，请重试";
+                return;
+            }
+
+            bool saved = m_settings.UnlockGM();
+            View.PasswordPrompt.text = saved ? "已兑换，重启生效" : "保存失败，请重试";
+            View.RedemptionCode.interactable = !saved;
+            View.ConfirmButton.interactable = !saved;
         }
 
         private void HandleBGMVolumeChanged(float volume)

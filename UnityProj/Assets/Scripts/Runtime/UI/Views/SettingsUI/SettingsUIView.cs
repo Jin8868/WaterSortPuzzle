@@ -34,6 +34,15 @@ namespace Game.UI
         [SerializeField]
         private Text m_sfxStateLabel; // 游戏音效开关状态。
 
+        [SerializeField] private InputField m_gmPassword; // 输入兑换码的单行文本框。
+        [SerializeField] private Text m_passwordPrompt; // 兑换码提示与校验反馈共用的占位文本。
+
+        [SerializeField] private Button m_confirmButton; // 提交当前兑换码。
+
+        internal Button ConfirmButton => m_confirmButton;
+        internal InputField RedemptionCode => m_gmPassword;
+        internal Text PasswordPrompt => m_passwordPrompt;
+
         internal event Action ApplicationSuspended;
 
         internal Button CloseButton => m_closeButton;
