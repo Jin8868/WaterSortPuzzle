@@ -14,6 +14,9 @@ namespace Game
         private const string RESOURCELOCATION = "GameHotUpdateSettings"; // 构建工具使用的共用配置地址。
         private const string RUNTIMEASSEMBLYNAME = "Game.Runtime"; // 运行与构建共用的业务程序集约定。
         private const string INSTALLERTYPENAME = "Game.GameRuntimeInstaller"; // 框架启动契约使用的内置业务入口。
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private const int ANDROIDTARGETFRAMERATE = 60; // Android 主包的目标帧率。
+#endif
 
         /// <summary>构建工具使用的固定配置地址。</summary>
         public override string BuildConfigurationResourcePath => RESOURCELOCATION;
@@ -57,5 +60,14 @@ namespace Game
                 RuntimeAssemblyName,
                 InstallerTypeName);
         }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void ConfigureAndroidFrameRate()
+        {
+            // Android 由目标帧率控制刷新节奏，需在启动场景加载前覆盖 Unity 默认设定。
+            Application.targetFrameRate = ANDROIDTARGETFRAMERATE;
+        }
+#endif
     }
 }

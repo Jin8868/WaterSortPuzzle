@@ -9,8 +9,8 @@ namespace Game.UI
 {
     public sealed partial class GamePlayUIView
     {
-        private const string MUSICEVENT = "Play_WaterSortBGM"; // 由 Wwise 素材设置循环。
-        private const string TICKEVENT = "Play_WaterSortCountdown"; // 最后五秒的短促提示。
+        private const string MUSICEVENT = UnityAudioBackend.BGMKEY; // 在玩法页内持续循环的背景音乐。
+        private const string TICKEVENT = UnityAudioBackend.COUNTDOWNKEY; // 最后五秒的短促提示。
         private const int COUNTDOWNSECONDS = 5; // 开始逐秒提示的剩余秒数。
         private AudioScope m_audioScope; // 页面持有的音频资源租约和播放请求。
         private long m_musicPlayID; // 本局连续播放的背景音乐。

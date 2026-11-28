@@ -95,8 +95,8 @@ namespace Game.WaterSortPuzzle
                 throw new InvalidOperationException($"关卡资源包尚未初始化：{packageName}。");
             }
 
-            // 从包清单发现关卡资源，新增文件随包发布后即可被加载。
-            var levels = new List<LevelDefinition>();
+            // 同一帧提交关卡读取，让资源系统共享正在加载的包，避免每关串行等待。
+            var pending = new List<UniTask<LevelDefinition>>();
             foreach (AssetInfo asset in package.GetAllAssetInfos())
             {
                 if (!asset.AssetPath.StartsWith(LEVELDIRECTORY, StringComparison.Ordinal)
@@ -105,28 +105,18 @@ namespace Game.WaterSortPuzzle
                     continue;
                 }
 
-                using (IAssetHandle<TextAsset> handle = await ResourceManager.Instance.LoadAssetAsync<TextAsset>(
-                    asset.Address, packageName, cancellationToken: cancellationToken))
-                {
-                    try
-                    {
-                        levels.Add(Parse(handle.Asset.text));
-                    }
-                    catch (InvalidDataException exception)
-                    {
-                        throw new InvalidDataException($"关卡文件无效：{asset.AssetPath}。{exception.Message}", exception);
-                    }
-                }
+                pending.Add(LoadLevelAsync(asset, packageName, cancellationToken));
             }
 
             // 按编号确认目录完整，全部验证成功后再替换运行时目录。
-            if (levels.Count == 0)
+            if (pending.Count == 0)
             {
                 throw new InvalidDataException($"关卡目录中没有 JSON 资源：{LEVELDIRECTORY}。");
             }
 
-            levels.Sort(CompareLevels);
-            for (int index = 0; index < levels.Count; index++)
+            LevelDefinition[] levels = await UniTask.WhenAll(pending);
+            Array.Sort(levels, CompareLevels);
+            for (int index = 0; index < levels.Length; index++)
             {
                 if (levels[index].ID != index + 1)
                 {
@@ -135,7 +125,24 @@ namespace Game.WaterSortPuzzle
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            m_levels = levels.ToArray();
+            m_levels = levels;
+        }
+
+        private static async UniTask<LevelDefinition> LoadLevelAsync(
+            AssetInfo asset, string packageName, CancellationToken cancellationToken)
+        {
+            using (IAssetHandle<TextAsset> handle = await ResourceManager.Instance.LoadAssetAsync<TextAsset>(
+                asset.Address, packageName, cancellationToken: cancellationToken))
+            {
+                try
+                {
+                    return Parse(handle.Asset.text);
+                }
+                catch (InvalidDataException exception)
+                {
+                    throw new InvalidDataException($"关卡文件无效：{asset.AssetPath}。{exception.Message}", exception);
+                }
+            }
         }
 
         /// <summary>清空已加载的关卡目录。</summary>

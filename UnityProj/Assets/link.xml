@@ -3,11 +3,17 @@
   <!-- 框架启动依赖反射发现系统和入口，保留 AOT 框架注册及泛型调用边界。 -->
   <assembly fullname="Alloy.Core" preserve="all" />
   <assembly fullname="Alloy.Runtime" preserve="all" />
-  <assembly fullname="Alloy.Audio.Wwise" preserve="all" />
   <assembly fullname="Game.Bootstrap" preserve="all" />
   <assembly fullname="Game.Runtime" preserve="all" />
-  <assembly fullname="Luban.Runtime" preserve="all" />
-  <assembly fullname="UniTask" preserve="all" />
+  <!-- YooAsset 按类型名反射创建离线与远端资源模式所用的文件系统。 -->
+  <assembly fullname="YooAsset">
+    <type fullname="YooAsset.DefaultBuildinFileSystem" preserve="nothing">
+      <method signature="System.Void .ctor()" />
+    </type>
+    <type fullname="YooAsset.DefaultCacheFileSystem" preserve="nothing">
+      <method signature="System.Void .ctor()" />
+    </type>
+  </assembly>
   <!-- 热更新资源中的 AudioListener 不一定出现在主包场景中，显式保留对应引擎类型。 -->
   <assembly fullname="UnityEngine.AudioModule">
     <type fullname="UnityEngine.AudioListener" preserve="all" />

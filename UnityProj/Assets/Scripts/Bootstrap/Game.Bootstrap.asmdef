@@ -5,7 +5,6 @@
     "Alloy.Runtime",
     "Game.Runtime",
     "UniTask",
-    "Alloy.Audio.Wwise",
     "UnityLogsViewer.Runtime",
     "Unity.ugui"
   ],

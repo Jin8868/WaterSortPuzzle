@@ -38,20 +38,6 @@
 						<Value Platform="Windows">GeneratedSoundBanks\Windows\</Value>
 					</ValueList>
 				</Property>
-				<Property Name="SoundBankPostGenerateCustomCmdDescription" Type="string">
-					<ValueList>
-						<Value Platform="Android">Export AlloyFramework audio content</Value>
-						<Value Platform="iOS">Export AlloyFramework audio content</Value>
-						<Value Platform="Windows">Export AlloyFramework audio content</Value>
-					</ValueList>
-				</Property>
-				<Property Name="SoundBankPostGenerateCustomCmdLines" Type="string">
-					<ValueList>
-						<Value Platform="Android">powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(WwiseProjectPath)\..\..\UnityProj\Tools\Wwise\ExportAudioContent.ps1" -Platform "$(Platform)"</Value>
-						<Value Platform="iOS">powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(WwiseProjectPath)\..\..\UnityProj\Tools\Wwise\ExportAudioContent.ps1" -Platform "$(Platform)"</Value>
-						<Value Platform="Windows">powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(WwiseProjectPath)\..\..\UnityProj\Tools\Wwise\ExportAudioContent.ps1" -Platform "$(Platform)"</Value>
-					</ValueList>
-				</Property>
 				<Property Name="SoundBankPreGenerateCustomCmdDescription" Type="string">
 					<ValueList>
 						<Value Platform="Android"></Value>

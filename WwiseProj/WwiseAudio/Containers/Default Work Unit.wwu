@@ -13,10 +13,11 @@
 						<Sound Name="WaterSortBGM" ID="{E5DF1C30-FABF-4AC2-8374-71E4952AEC8D}" ShortID="328589299">
 							<PropertyList>
 								<Property Name="IsLoopingEnabled" Type="bool" Value="True"/>
+								<Property Name="OverrideConversion" Type="bool" Value="True"/>
 							</PropertyList>
 							<ReferenceList>
 								<Reference Name="Conversion">
-									<ObjectRef Name="Default Conversion Settings" ID="{6D1B890C-9826-4384-BF07-C15223E9FB56}" WorkUnitID="{084ADA61-9F04-46AC-A794-60A83DDCA2A2}"/>
+									<ObjectRef Name="WaterSort Music" ID="{AC7D53FA-5B71-49D0-AB28-848FA2B11783}" WorkUnitID="{084ADA61-9F04-46AC-A794-60A83DDCA2A2}"/>
 								</Reference>
 								<Reference Name="OutputBus">
 									<ObjectRef Name="Main Audio Bus" ID="{1514A4D8-1DA6-412A-A17E-75CA0C2149F3}" WorkUnitID="{77489B22-B793-49AF-8FFB-4D6BBF02C1ED}"/>

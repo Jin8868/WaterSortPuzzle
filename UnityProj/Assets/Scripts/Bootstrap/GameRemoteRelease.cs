@@ -117,7 +117,7 @@ namespace Game
                     throw new InvalidOperationException("远端发布包含非法包名、版本或重复包。");
                 }
             }
-            if (!names.Contains(ResourceSettings.DefaultPackageName) || !names.Contains("AudioPackage"))
+            if (!names.Contains(ResourceSettings.DefaultPackageName))
             {
                 throw new InvalidOperationException("远端发布缺少当前主包必需的资源包。");
             }

@@ -1,0 +1,76 @@
+--- a/Runtime/Framework/GM/GMEntryView.cs
++++ b/Runtime/Framework/GM/GMEntryView.cs
+@@ -1,5 +1,6 @@
+ using System;
+ using AlloyFramework.UI;
++using UnityEngine;
+ using UnityEngine.UI;
+ 
+ namespace AlloyFramework.GM
+@@ -7,6 +8,38 @@ namespace AlloyFramework.GM
+     /// <summary>提供打开 GM 面板的预制体入口。</summary>
+     public sealed class GMEntryView : UIView
+     {
++        [SerializeField] private Text m_entryLabel; // 入口按钮的文字。
++        private float m_elapsed; // 当前采样窗口的真实时长。
++        private int m_frames; // 当前采样窗口的帧数。
++        private int m_displayedFPS = -1; // 最近显示的帧率。
++
++        private void OnEnable()
++        {
++            m_elapsed = 0f;
++            m_frames = 0;
++        }
++
++        private void Update()
++        {
++            if (m_entryLabel == null)
++                return;
++
++            // 按真实帧间隔计算一秒平均值，仅在显示值改变时更新 UI。
++            m_elapsed += Time.unscaledDeltaTime;
++            m_frames++;
++            if (m_elapsed < 1f)
++                return;
++
++            int fps = Mathf.RoundToInt(m_frames / m_elapsed);
++            m_elapsed = 0f;
++            m_frames = 0;
++            if (fps == m_displayedFPS)
++                return;
++
++            m_displayedFPS = fps;
++            m_entryLabel.text = $"GM   {fps} FPS";
++        }
++
+         internal Button GetOpenButton()
+         {
+             var button = transform.Find("SafeAreaContent/btn_open")?.GetComponent<Button>();
+--- a/Runtime/Res/Prefabs/Framework/GM/GMEntry.prefab
++++ b/Runtime/Res/Prefabs/Framework/GM/GMEntry.prefab
+@@ -37,7 +37,7 @@ RectTransform:
+   m_AnchorMin: {x: 1, y: 1}
+   m_AnchorMax: {x: 1, y: 1}
+   m_AnchoredPosition: {x: -20, y: -20}
+-  m_SizeDelta: {x: 88, y: 54}
++  m_SizeDelta: {x: 168, y: 54}
+   m_Pivot: {x: 1, y: 1}
+ --- !u!222 &549286782977860431
+ CanvasRenderer:
+@@ -225,6 +225,7 @@ MonoBehaviour:
+   m_Script: {fileID: 11500000, guid: 72371b9e3d404ffbae1b0eed6a07a6e8, type: 3}
+   m_Name:
+   m_EditorClassIdentifier:
++  m_entryLabel: {fileID: 1137693461898159341}
+ --- !u!1 &3731056172179367236
+ GameObject:
+   m_ObjectHideFlags: 0
+@@ -303,7 +304,7 @@ MonoBehaviour:
+     m_HorizontalOverflow: 0
+     m_VerticalOverflow: 0
+     m_LineSpacing: 1
+-  m_Text: GM
++  m_Text: GM   -- FPS
+ --- !u!1 &6109656348477469154
+ GameObject:
+   m_ObjectHideFlags: 0

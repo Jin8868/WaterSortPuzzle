@@ -4,7 +4,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 framework_repo="git@github.com:Jin8868/AlloyFramework.git"
 framework_branch="main"
-framework_path="$repo_root/AlloyFramework"
+framework_path="$repo_root/../AlloyFramework"
 unity_project="$repo_root/UnityProj"
 
 command -v git >/dev/null 2>&1 || { echo "Git was not found." >&2; exit 1; }
@@ -34,6 +34,8 @@ else
     git -C "$framework_path" pull --rebase origin "$framework_branch"
   fi
 fi
+
+bash "$repo_root/Tools/Framework/PrepareFrameworkPackage.sh" "$framework_path"
 
 for git_repo in "$repo_root" "$framework_path"; do
   [[ -d "$git_repo/.git" ]] || continue

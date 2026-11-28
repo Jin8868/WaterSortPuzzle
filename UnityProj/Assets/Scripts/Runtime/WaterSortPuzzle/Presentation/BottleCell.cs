@@ -10,7 +10,7 @@ namespace Game.WaterSortPuzzle
     /// <summary>驱动单个瓶子的交互、水层和局部动画。</summary>
     public sealed class BottleCell : MonoBehaviour, IPointerClickHandler
     {
-        internal const string POUREVENT = "Play_WaterSortPour"; // Wwise 中的循环倒水事件。
+        internal const string POUREVENT = UnityAudioBackend.POURKEY; // 随倒水动画开始和停止的音效事件。
         private const float FILLRATE = 8f; // 每秒变化的水层数。
         private const float TILTRATE = 600f; // 每秒可转过的角度。
         private const float TRAVELTIME = 0.24f; // 飞向目标及归位的秒数。
@@ -339,7 +339,10 @@ namespace Game.WaterSortPuzzle
             Vector2 target = Data.LocalPos;
             if (m_controller.SelectedBottle == Data)
                 target.y += 30f;
-            m_rect.anchoredPosition = Vector2.MoveTowards(m_rect.anchoredPosition, target, 400f * deltaTime);
+            // 到位后跳过变换写入，避免静止瓶子触发 UI 更新。
+            Vector2 current = m_rect.anchoredPosition;
+            if (!current.Equals(target) && deltaTime > 0f)
+                m_rect.anchoredPosition = Vector2.MoveTowards(current, target, 400f * deltaTime);
         }
 
         private void UpdateMoving(float deltaTime)

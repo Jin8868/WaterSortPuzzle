@@ -101,15 +101,19 @@ namespace Game.Editor
             ConfigurePlayer(settings);
 
             // 主包将本次资源包写入 StreamingAssets，供离线启动使用。
-            var packages = new List<BuiltPackage>();
-            packages.Add(BuildPackage("AudioPackage", true, "1/3"));
-            packages.Add(BuildPackage("DefaultPackage", true, "2/3"));
+            var packages = new List<BuiltPackage>
+            {
+                BuildPackage(ResourceSettings.DefaultPackageName, true, "1/2")
+            };
 
-            BeginStep("3/3 Unity Player", "重新构建完整安装包");
-            RemoveLegacyBuiltinVideoPackage();
+            BeginStep("2/2 Unity Player", "重新构建完整安装包");
+            RemoveLegacyBuiltinPackage("VideoPackage");
+            RemoveLegacyBuiltinPackage("AudioPackage");
             string playerDirectory = Path.Combine("BuildArtifacts/Players", target.ToString());
-            string playerPath = Path.Combine(playerDirectory, target == BuildTarget.Android ?
-                "game-template" + (EditorUserBuildSettings.buildAppBundle ? ".aab" : ".apk") : "game-template.exe");
+            string extension = target == BuildTarget.Android
+                ? (EditorUserBuildSettings.buildAppBundle ? ".aab" : ".apk")
+                : ".exe";
+            string playerPath = Path.Combine(playerDirectory, "WaterSortPuzzle" + extension);
             var scenes = new List<string>();
             foreach (EditorBuildSettingsScene scene in EditorBuildSettings.scenes)
             {
@@ -150,9 +154,10 @@ namespace Game.Editor
         private static void GeneratePatch(BuildTarget target, string channel)
         {
             // 补丁只输出发布资源包，保留已有安装包和 StreamingAssets。
-            var packages = new List<BuiltPackage>();
-            packages.Add(BuildPackage("AudioPackage", false, "1/2"));
-            packages.Add(BuildPackage("DefaultPackage", false, "2/2"));
+            var packages = new List<BuiltPackage>
+            {
+                BuildPackage(ResourceSettings.DefaultPackageName, false, "1/1")
+            };
 
             BeginStep("发布资源热更新补丁", "复制发布文件并更新服务器版本指针");
             string releaseID = GetReleaseID();
@@ -165,14 +170,14 @@ namespace Game.Editor
             return DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
         }
 
-        private static void RemoveLegacyBuiltinVideoPackage()
+        private static void RemoveLegacyBuiltinPackage(string packageName)
         {
-            // 清除升级前生成的内置包，避免旧视频随新安装包发布。
-            string packagePath = Path.Combine(AssetBundleBuilderHelper.GetStreamingAssetsRoot(), "VideoPackage")
+            // 清除升级前生成的内置包，避免废弃资源随新安装包发布。
+            string packagePath = Path.Combine(AssetBundleBuilderHelper.GetStreamingAssetsRoot(), packageName)
                 .Replace('\\', '/');
             if (Directory.Exists(packagePath) && !AssetDatabase.DeleteAsset(packagePath))
             {
-                throw new BuildFailedException("无法清理旧视频内置包：" + packagePath);
+                throw new BuildFailedException("无法清理旧版内置包：" + packagePath);
             }
         }
 
@@ -333,6 +338,10 @@ namespace Game.Editor
             // 保持 Windows 和 Android 的现有安装包目标及 API 环境。
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Standalone, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+            // 通过编辑器 API 持久化 Android 裁剪选项，使一键出包与 Player Settings 一致。
+            PlayerSettings.stripEngineCode = true;
+            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.High);
+            PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.Android, Il2CppCodeGeneration.OptimizeSize);
             PlayerSettings.SetApiCompatibilityLevel(BuildTargetGroup.Standalone, ApiCompatibilityLevel.NET_Unity_4_8);
             PlayerSettings.SetApiCompatibilityLevel(BuildTargetGroup.Android, ApiCompatibilityLevel.NET_Unity_4_8);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;

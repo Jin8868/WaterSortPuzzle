@@ -1,7 +1,7 @@
 {
   "dependencies": {
     "com.alloy.framework": {
-      "version": "file:../../../AlloyFramework",
+      "version": "file:../../LocalPackages/com.alloy.framework",
       "depth": 0,
       "source": "local",
       "dependencies": {}

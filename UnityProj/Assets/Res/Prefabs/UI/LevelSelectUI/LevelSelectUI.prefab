@@ -237,6 +237,7 @@ MonoBehaviour:
   m_normalModeButton: {fileID: 50014}
   m_challengeModeButton: {fileID: 50024}
   m_settingsButton: {fileID: 50034}
+  m_backdrop: {fileID: 8463209236086586236}
   m_panelBackground: {fileID: 365491119027640068}
   m_heading: {fileID: 4456873441928273247}
 --- !u!1 &5085802718735638972
@@ -490,7 +491,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 11a46a6312854b5084edd69e4a10cf88, type: 3}
+  m_Sprite: {fileID: 0}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1

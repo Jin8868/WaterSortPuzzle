@@ -74,7 +74,7 @@ Shader "WaterSortPuzzle/Liquid"
             {
                 float4 vertex : SV_POSITION;
                 fixed4 color : COLOR;
-                float2 uv : TEXCOORD0;
+                float4 uv : TEXCOORD0;
                 float2 position : TEXCOORD1;
             };
 
@@ -102,8 +102,17 @@ Shader "WaterSortPuzzle/Liquid"
                 VertexOutput output;
                 output.vertex = UnityObjectToClipPos(input.vertex);
                 output.color = input.color;
-                output.uv = input.uv;
                 output.position = input.vertex.xy;
+
+                // 保留遮罩 UV，同时在顶点阶段计算可以线性插值的重力坐标。
+                float2 local = (input.uv - 0.5) * float2(WidthRatio, 1.0);
+                float sine;
+                float cosine;
+                sincos(radians(_Rotation), sine, cosine);
+                output.uv.xy = input.uv;
+                output.uv.zw = float2(
+                    local.x * cosine - local.y * sine,
+                    local.x * sine + local.y * cosine);
                 return output;
             }
 
@@ -130,19 +139,19 @@ Shader "WaterSortPuzzle/Liquid"
 
             half4 BottleColor(VertexOutput input)
             {
-                // 使用与实际宽高比一致的坐标计算重力方向，轮廓仍采样原始纹理。
-                float2 local = (input.uv - 0.5) * float2(WidthRatio, 1.0);
-                float sine;
-                float cosine;
-                sincos(radians(_Rotation), sine, cosine);
-                float2 horizontal = float2(
-                    local.x * cosine - local.y * sine,
-                    local.x * sine + local.y * cosine);
+                // 空瓶无可见液体，静止液面不需要计算随时间变化的波纹。
+                UNITY_BRANCH
+                if (_FillAmount < 0.001)
+                    return half4(0.0, 0.0, 0.0, 0.0);
+
+                float2 horizontal = input.uv.zw;
                 float surface = BottomY + _FillAmount * LayerHeight;
-                surface += sin(horizontal.x * 65.0 + _Time.y * 3.0) * _WaveAmplitude;
+                UNITY_BRANCH
+                if (_WaveAmplitude != 0.0)
+                    surface += sin(horizontal.x * 65.0 + _Time.y * 3.0) * _WaveAmplitude;
+
                 float edge = max(fwidth(horizontal.y), 0.0001);
                 float fill = (1.0 - smoothstep(surface - edge, surface + edge, horizontal.y));
-                fill *= step(0.001, _FillAmount);
 
                 // 用连续液面裁剪每一层，并保留各层的颜色与最上方高光。
                 float layerPosition = (horizontal.y - BottomY) / LayerHeight;
@@ -152,12 +161,16 @@ Shader "WaterSortPuzzle/Liquid"
                 highlight *= step(0.001, _EllipseHeight);
                 color.rgb = lerp(color.rgb, _SurfaceColor.rgb, highlight * _SurfaceColor.a);
 
-                // 只在最上方隐藏层应用揭晓进度，其余隐藏层保持问号。
-                float hidden = 1.0 - step(_TexLayerCount, layer);
-                float reveal = step(_TexLayerCount - 1.0, layer) * _TexLayerSwitchProgress;
-                float2 symbol = float2(horizontal.x / LayerHeight, layerPosition - layer - 0.5);
-                half3 hiddenColor = lerp(half3(0.25, 0.28, 0.31), half3(0.95, 0.97, 1.0), QuestionMark(symbol));
-                color.rgb = lerp(color.rgb, hiddenColor, hidden * (1.0 - reveal));
+                // 按整瓶是否有隐藏层跳过问号计算，保证符号边缘的导数计算覆盖相邻片元。
+                UNITY_BRANCH
+                if (_TexLayerCount > 0.0)
+                {
+                    float hidden = 1.0 - step(_TexLayerCount, layer);
+                    float reveal = step(_TexLayerCount - 1.0, layer) * _TexLayerSwitchProgress;
+                    float2 symbol = float2(horizontal.x / LayerHeight, layerPosition - layer - 0.5);
+                    half3 hiddenColor = lerp(half3(0.25, 0.28, 0.31), half3(0.95, 0.97, 1.0), QuestionMark(symbol));
+                    color.rgb = lerp(color.rgb, hiddenColor, hidden * (1.0 - reveal));
+                }
 
                 // 在瓶内直接绘制四条错相上浮的气泡，不需要额外的 UI 图像。
                 if (_ShowBubbles > 0.5 && _FillAmount >= 1.0)
@@ -172,7 +185,7 @@ Shader "WaterSortPuzzle/Liquid"
                 }
 
                 color *= input.color;
-                color.a *= fill * tex2D(_MainTex, input.uv).a * 0.88;
+                color.a *= fill * tex2D(_MainTex, input.uv.xy).a * 0.88;
                 return color;
             }
 

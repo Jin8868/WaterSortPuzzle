@@ -14,8 +14,8 @@ namespace Game
     // 框架从业务入口获取注册契约，命令由独立对象提供。
     public sealed partial class GameEntry : IGMProvider
     {
-        /// <summary>在编辑器和开发构建中启用 GM。</summary>
-        public bool IsGMEnabled => Application.isEditor || Debug.isDebugBuild;
+        /// <summary>当前项目在所有构建中启用 GM，便于在正式包配置下调试。</summary>
+        public bool IsGMEnabled => true;
 
         /// <summary>注册本轮倒水游戏的 GM 命令。</summary>
         /// <param name="registry">框架提供的命令注册器。</param>

@@ -90,6 +90,9 @@ else {
     }
 }
 
+Write-Step 'Preparing the local Alloy Framework package'
+& (Join-Path $repoRoot 'Tools/Framework/PrepareFrameworkPackage.ps1') -FrameworkPath $frameworkPath
+
 Write-Step 'Applying repository-local Git settings'
 $gitRepositories = @($repoRoot, $frameworkPath)
 foreach ($gitRepository in $gitRepositories) {

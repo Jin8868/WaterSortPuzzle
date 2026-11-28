@@ -75,6 +75,14 @@ TextureImporter:
     textureCompression: 1
     compressionQuality: 75
     overridden: 0
+  - serializedVersion: 3
+    buildTarget: Android
+    maxTextureSize: 1024
+    resizeAlgorithm: 0
+    textureFormat: 45
+    textureCompression: 1
+    compressionQuality: 75
+    overridden: 1
   spriteSheet:
     serializedVersion: 2
     sprites: []

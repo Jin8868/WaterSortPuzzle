@@ -4,6 +4,7 @@ using AlloyFramework;
 using Cysharp.Threading.Tasks;
 using Game.WaterSortPuzzle;
 using UnityEngine.Scripting;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace Game
 {
@@ -61,11 +62,22 @@ namespace Game
 
             // 关卡资源全部校验成功后才打开首屏，选关界面直接使用已加载的目录。
             m_hasStarted = true;
+            var timer = Stopwatch.StartNew();
             await WaterSortLevelCatalog.LoadAsync(cancellationToken);
+            long catalogMilliseconds = timer.ElapsedMilliseconds;
+            loadingSession.Report(0.55f);
+
+            // 存档需要使用已校验的关卡目录，界面展示需要读取存档后的解锁状态。
             await ModelManager.Instance.Get<WaterSortProgressModel>().LoadAsync(cancellationToken);
             await ModelManager.Instance.Get<WaterSortAudioSettingsModel>().LoadAsync(cancellationToken);
+            long savesMilliseconds = timer.ElapsedMilliseconds - catalogMilliseconds;
+            loadingSession.Report(0.7f);
+
             await WaterSortNavigation.StartAsync(cancellationToken);
             loadingSession.Report(1f);
+            long uiMilliseconds = timer.ElapsedMilliseconds - catalogMilliseconds - savesMilliseconds;
+            AlloyDebug.Log($"[GameStartup] 关卡目录 {catalogMilliseconds} ms，存档 {savesMilliseconds} ms，" +
+                $"选关界面 {uiMilliseconds} ms。");
         }
 
         /// <summary>逆序退出已开始的业务模块。</summary>
