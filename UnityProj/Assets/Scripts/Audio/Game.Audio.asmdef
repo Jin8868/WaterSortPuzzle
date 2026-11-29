@@ -1,0 +1,9 @@
+{
+  "name": "Game.Audio",
+  "rootNamespace": "Game",
+  "references": [
+    "Alloy.Runtime",
+    "UniTask"
+  ],
+  "autoReferenced": false
+}

@@ -5,5 +5,8 @@
     "Game.Bootstrap", "Alloy.Runtime", "YooAsset.Editor", "YooAsset"
   ],
   "includePlatforms": ["Editor"],
+  "versionDefines": [
+    { "name": "com.code-philosophy.hybridclr", "expression": "8.14.1", "define": "ALLOYHYBRIDCLR" }
+  ],
   "autoReferenced": true
 }

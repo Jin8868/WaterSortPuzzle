@@ -12,7 +12,7 @@ using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace Game.Editor
 {
-    /// <summary>构建安装包与 YooAsset 资源补丁，并将资源发布到本机目录。</summary>
+    /// <summary>构建安装包与 YooAsset 补丁，并将发布包输出到本机目录。</summary>
     public static class GameBuildPipeline
     {
         private static bool m_running; // 防止同一编辑器并发执行构建。
@@ -33,7 +33,7 @@ namespace Game.Editor
             Run(false);
         }
 
-        [MenuItem("★AlloyFramework★/出包/一键生成资源热更新补丁")]
+        [MenuItem("★AlloyFramework★/出包/一键生成热更新补丁")]
         private static void BuildPatch()
         {
             Run(true);
@@ -69,10 +69,10 @@ namespace Game.Editor
                     throw new BuildFailedException("一键出包需要关闭 Export Project，直接生成 APK 或 AAB。");
                 }
                 GameHotUpdateSettings settings = GameHotUpdateSettings.Load();
-                EndStep("完成", $"平台={target}，资源模式={settings.ResourceMode}");
+                EndStep("完成", $"平台={target}，代码模式={settings.CodeMode}，资源模式={settings.ResourceMode}");
                 if (patch)
                 {
-                    GeneratePatch(target, settings.Channel);
+                    GeneratePatch(target, settings);
                 }
                 else
                 {
@@ -100,16 +100,42 @@ namespace Game.Editor
         {
             ConfigurePlayer(settings);
 
-            // 主包将本次资源包写入 StreamingAssets，供离线启动使用。
-            var packages = new List<BuiltPackage>
+            var packages = new List<BuiltPackage>();
+            string baselineID = null;
+            GameAudioBuild.Prepare(target);
+#if ALLOYHYBRIDCLR
+            if (settings.CodeMode == EGameCodeMode.HybridCLR)
             {
-                BuildPackage(ResourceSettings.DefaultPackageName, true, "1/2")
-            };
+                BeginStep("HybridCLR 主包基线", "生成 DLL、AOT 元数据和内置代码包");
+                baselineID = GameHotUpdatePreparation.PrepareMainPackage();
+                string codeDirectory = GameHotUpdatePreparation.BuildCodePackage(baselineID, true);
+                packages.Add(new BuiltPackage { Directory = codeDirectory, Version = baselineID });
+                EndStep("完成", $"基线={baselineID}");
+            }
+#endif
+            // 主包将本次资源包写入 StreamingAssets，供离线启动使用。
+            string audioPackage = GameAudioBuild.PackageName;
+            if (!string.IsNullOrEmpty(audioPackage))
+            {
+                packages.Add(BuildPackage(audioPackage, true, "1/2"));
+            }
+            packages.Add(BuildPackage(ResourceSettings.DefaultPackageName, true, "1/2"));
 
             BeginStep("2/2 Unity Player", "重新构建完整安装包");
             RemoveLegacyBuiltinPackage("VideoPackage");
-            RemoveLegacyBuiltinPackage("AudioPackage");
+            if (string.IsNullOrEmpty(audioPackage))
+            {
+                RemoveLegacyBuiltinPackage("AudioPackage");
+            }
+            if (baselineID == null)
+            {
+                RemoveLegacyBuiltinPackage("CodePackage");
+            }
             string playerDirectory = Path.Combine("BuildArtifacts/Players", target.ToString());
+            if (baselineID != null)
+            {
+                playerDirectory = Path.Combine(playerDirectory, "HybridCLR");
+            }
             string extension = target == BuildTarget.Android
                 ? (EditorUserBuildSettings.buildAppBundle ? ".aab" : ".apk")
                 : ".exe";
@@ -134,7 +160,7 @@ namespace Game.Editor
                 scenes = scenes.ToArray(),
                 target = target,
                 locationPathName = playerPath,
-                options = GetPlayerOptions()
+                options = GetPlayerOptions(settings.CodeMode)
             });
             if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
             {
@@ -144,24 +170,39 @@ namespace Game.Editor
 
             // 新主包成功后，发布对应的完整资源集合。
             BeginStep("发布主包资源", "复制本次构建资源并更新服务器版本指针");
-            string releaseID = GetReleaseID();
-            string published = Publish(target, settings.Channel, releaseID, packages);
+            string releaseID = baselineID ?? GetReleaseID();
+            string published = Publish(target, settings.Channel, releaseID, baselineID, packages);
             EndStep("完成", $"版本={releaseID}，输出={Path.GetFullPath(published)}");
             Debug.Log($"[Build] 一键完整出包完成：{Path.GetFullPath(playerPath)}");
             EditorUtility.RevealInFinder(Path.GetFullPath(playerPath));
         }
 
-        private static void GeneratePatch(BuildTarget target, string channel)
+        private static void GeneratePatch(BuildTarget target, GameHotUpdateSettings settings)
         {
-            // 补丁只输出发布资源包，保留已有安装包和 StreamingAssets。
-            var packages = new List<BuiltPackage>
-            {
-                BuildPackage(ResourceSettings.DefaultPackageName, false, "1/1")
-            };
-
-            BeginStep("发布资源热更新补丁", "复制发布文件并更新服务器版本指针");
+            // 补丁只写入新版本发布包，保留现有安装包和 StreamingAssets。
+            var packages = new List<BuiltPackage>();
             string releaseID = GetReleaseID();
-            string published = Publish(target, channel, releaseID, packages);
+            string baselineID = null;
+#if ALLOYHYBRIDCLR
+            if (settings.CodeMode == EGameCodeMode.HybridCLR)
+            {
+                BeginStep("HybridCLR 代码补丁", "校验旧主包基线并重新编译业务代码");
+                baselineID = GameHotUpdatePreparation.PreparePatch(target, settings, releaseID);
+                string codeDirectory = GameHotUpdatePreparation.BuildCodePackage(releaseID, false);
+                packages.Add(new BuiltPackage { Directory = codeDirectory, Version = releaseID });
+                EndStep("完成", $"基线={baselineID}");
+            }
+#endif
+            GameAudioBuild.Prepare(target);
+            string audioPackage = GameAudioBuild.PackageName;
+            if (!string.IsNullOrEmpty(audioPackage))
+            {
+                packages.Add(BuildPackage(audioPackage, false, "1/1"));
+            }
+            packages.Add(BuildPackage(ResourceSettings.DefaultPackageName, false, "1/1"));
+
+            BeginStep("发布热更新补丁", "复制发布文件并更新服务器版本指针");
+            string published = Publish(target, settings.Channel, releaseID, baselineID, packages);
             EndStep("完成", $"版本={releaseID}，输出={Path.GetFullPath(published)}");
         }
 
@@ -212,9 +253,18 @@ namespace Game.Editor
             m_stepTimer?.Stop();
         }
 
-        private static string Publish(BuildTarget target, string channel, string releaseID, List<BuiltPackage> packages)
+        private static string Publish(
+            BuildTarget target,
+            string channel,
+            string releaseID,
+            string baselineID,
+            List<BuiltPackage> packages)
         {
             string root = Path.Combine("BuildArtifacts/LocalCDN", target.ToString(), channel);
+            if (baselineID != null)
+            {
+                root = Path.Combine(root, "baselines", baselineID);
+            }
             string destination = Path.Combine(root, "releases", releaseID);
             var manifest = new GameReleaseManifest
             {
@@ -307,7 +357,7 @@ namespace Game.Editor
             }
         }
 
-        private static BuildOptions GetPlayerOptions()
+        private static BuildOptions GetPlayerOptions(EGameCodeMode codeMode)
         {
             BuildOptions options = BuildOptions.None;
             if (EditorUserBuildSettings.development)
@@ -318,9 +368,16 @@ namespace Game.Editor
             {
                 options |= BuildOptions.AllowDebugging;
             }
-            if (EditorUserBuildSettings.connectProfiler)
+            // HybridCLR 的最终 Player 使用与 SDK 临时 AOT 构建相同的调试选项。
+            if (EditorUserBuildSettings.connectProfiler &&
+                (codeMode == EGameCodeMode.Default || EditorUserBuildSettings.development))
             {
                 options |= BuildOptions.ConnectWithProfiler;
+            }
+            if (codeMode == EGameCodeMode.HybridCLR &&
+                EditorUserBuildSettings.development && EditorUserBuildSettings.buildWithDeepProfilingSupport)
+            {
+                options |= BuildOptions.EnableDeepProfilingSupport;
             }
             return options;
         }

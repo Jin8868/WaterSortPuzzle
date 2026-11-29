@@ -28,6 +28,7 @@
 # Generated HybridCLR configuration and local validation notes.
 /Assets/HybridCLRGenerate/
 /Assets/HybridCLRGenerate.meta
+/ProjectSettings/HybridCLRSettings.asset
 /Docs/HybridCLR接入进度与验证.md
 
 # Local resource bundles and manually exported Players.

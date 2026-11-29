@@ -2,6 +2,9 @@ using System;
 using UnityEngine;
 using AlloyFramework;
 using AlloyFramework.Audio;
+#if ALLOYHYBRIDCLR
+using AlloyFramework.HybridCLR;
+#endif
 
 namespace Game
 {
@@ -41,6 +44,7 @@ namespace Game
                 throw new InvalidOperationException("缺少 Resources/GameHotUpdateSettings 启动配置。");
             }
             settings.Validate();
+            settings.GetCodePreparationType();
             return settings;
         }
 
@@ -51,14 +55,27 @@ namespace Game
         {
             // 沿用构建和启动共用的配置校验，资源模式必须早于 Resource 初始化确定。
             Validate();
+            Type preparationType = GetCodePreparationType();
             GameRemoteRelease.Configure(this);
-            AudioManager.Instance.SetInstaller(GameAudioInstaller.InstallAsync);
+            AudioManager.Instance.SetInstaller(GameAudioConfiguration.InstallAsync);
 
-            // 所有资源模式均使用主包内置的业务代码。
             return new GameStartupConfiguration(
-                typeof(DefaultGameCodePreparation),
+                preparationType,
                 RuntimeAssemblyName,
                 InstallerTypeName);
+        }
+
+        private Type GetCodePreparationType()
+        {
+            if (CodeMode != EGameCodeMode.HybridCLR)
+            {
+                return typeof(DefaultGameCodePreparation);
+            }
+#if ALLOYHYBRIDCLR
+            return typeof(HybridCLRCodePreparation);
+#else
+            throw new InvalidOperationException("当前主包未安装 HybridCLR 模块，请安装模块或切换到内置代码模式。");
+#endif
         }
 
 #if UNITY_ANDROID && !UNITY_EDITOR

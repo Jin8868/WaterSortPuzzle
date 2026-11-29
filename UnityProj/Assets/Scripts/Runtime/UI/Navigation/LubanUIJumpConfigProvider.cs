@@ -1,3 +1,4 @@
+#if ALLOYLUBAN
 using System.Collections.Generic;
 using AlloyFramework.UI;
 using Game.Config;
@@ -79,3 +80,4 @@ namespace Game.UI
         }
     }
 }
+#endif

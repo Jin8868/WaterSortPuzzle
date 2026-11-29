@@ -1,0 +1,11 @@
+{
+  "name": "Game.Wwise",
+  "rootNamespace": "Game",
+  "references": [
+    "Game.Bootstrap",
+    "Alloy.Runtime",
+    "Alloy.Audio.Wwise",
+    "UniTask"
+  ],
+  "autoReferenced": true
+}

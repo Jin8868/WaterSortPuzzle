@@ -3,6 +3,7 @@
   "rootNamespace": "Game",
   "references": [
     "Alloy.Runtime",
+    "Game.Audio",
     "Luban.Runtime",
     "UniTask",
     "Unity.TextMeshPro",
@@ -16,6 +17,12 @@
   "precompiledReferences": [],
   "autoReferenced": false,
   "defineConstraints": [],
-  "versionDefines": [],
+  "versionDefines": [
+    {
+      "name": "com.code-philosophy.luban",
+      "expression": "",
+      "define": "ALLOYLUBAN"
+    }
+  ],
   "noEngineReferences": false
 }

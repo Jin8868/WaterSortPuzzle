@@ -1,3 +1,4 @@
+#if ALLOYLUBAN
 using AlloyFramework;
 using Game.Config;
 
@@ -25,3 +26,4 @@ namespace Game
         }
     }
 }
+#endif

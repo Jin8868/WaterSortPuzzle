@@ -1,3 +1,4 @@
+#if ALLOYLUBAN
 using System;
 using System.Threading;
 using AlloyFramework;
@@ -91,3 +92,4 @@ namespace Game
         }
     }
 }
+#endif

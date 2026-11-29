@@ -21,6 +21,9 @@ $exclusions = @(
     ':(exclude)Editor/WwiseAudio.meta'
     ':(exclude)Tools~/Wwise'
 )
+if (Test-Path -LiteralPath (Join-Path $repoRoot 'UnityProj/Assets/Scripts/Bootstrap/Wwise/Game.Wwise.asmdef')) {
+    $exclusions = @()
+}
 
 New-Item -ItemType Directory -Path $packageRoot -Force | Out-Null
 # The fixed staging directory also prevents overlapping package refreshes.
@@ -34,6 +37,14 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Could not extract the local Alloy Framework package.' }
     if (-not (Test-Path -LiteralPath (Join-Path $incomingPath 'package.json') -PathType Leaf)) {
         throw 'The Alloy Framework archive does not contain a package.json.'
+    }
+
+    # Include the checked-out installer while developing both repositories before a framework release.
+    foreach ($file in @('Editor/FrameworkModuleWindow.cs','Editor/FrameworkModuleWindow.cs.meta',
+        'Tools~/Modules/ModuleTransaction.ps1')) {
+        $target = Join-Path $incomingPath $file
+        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target)) | Out-Null
+        [IO.File]::Copy((Join-Path $FrameworkPath $file), $target, $true)
     }
 
     & git -C $repoRoot apply --directory=LocalPackages/.alloy-package-staging/incoming Tools/Framework/GMEntryFPS.patch

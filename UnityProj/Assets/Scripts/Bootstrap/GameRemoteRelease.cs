@@ -5,11 +5,15 @@ using AlloyFramework;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
+#if ALLOYHYBRIDCLR
+using AlloyFramework.HybridCLR;
+#endif
 
 namespace Game
 {
     internal static class GameRemoteRelease
     {
+        private const string CODEPACKAGENAME = "CodePackage"; // HybridCLR 业务代码与补充元数据所在的包。
         private static GameHotUpdateSettings m_settings; // 启动前读取的资源发布配置。
         private static GameReleaseManifest m_release; // 本次启动固定的发布描述。
         private static string m_channelURL; // 当前平台和渠道的发布根地址。
@@ -43,6 +47,21 @@ namespace Game
             // 发布指针按 YooAsset 构建目标和渠道定位，本次启动使用指针指定的固定发布。
             string platform = GetPlatform();
             m_channelURL = m_settings.ServerURL + "/" + platform + "/" + m_settings.Channel;
+#if ALLOYHYBRIDCLR
+            if (m_settings.CodeMode == EGameCodeMode.HybridCLR)
+            {
+                TextAsset asset = Resources.Load<TextAsset>("AlloyHotUpdateIdentity");
+                HotUpdatePlayerIdentity identity = asset == null
+                    ? null
+                    : JsonUtility.FromJson<HotUpdatePlayerIdentity>(asset.text);
+                if (identity == null || identity.Platform != platform ||
+                    !GameHotUpdateSettings.IsPathSegment(identity.BaselineID))
+                {
+                    throw new InvalidOperationException("缺少当前平台的 HybridCLR 主包基线，请先执行完整出包。");
+                }
+                m_channelURL += "/baselines/" + identity.BaselineID;
+            }
+#endif
             string url = m_channelURL + "/release.json";
             StartupLoading.ReportOperation(EStartupLoadingStage.CheckingRelease, "检查资源版本");
             for (int attempt = 0; attempt <= m_settings.RequestRetryCount; attempt++)
@@ -89,7 +108,12 @@ namespace Game
         {
             // 编辑器模拟当前构建目标；Player 使用发布工具对应的目标名称。
 #if UNITY_EDITOR
-            return UnityEditor.EditorUserBuildSettings.activeBuildTarget.ToString();
+            UnityEditor.BuildTarget target = UnityEditor.EditorUserBuildSettings.activeBuildTarget;
+            if (GameAudioConfiguration.PackageName != null && target != UnityEditor.BuildTarget.StandaloneWindows64)
+            {
+                throw new InvalidOperationException("Wwise 远端编辑器预览需要使用 Windows x64 构建目标。");
+            }
+            return target.ToString();
 #elif UNITY_ANDROID
             return "Android";
 #elif UNITY_STANDALONE_WIN
@@ -117,7 +141,10 @@ namespace Game
                     throw new InvalidOperationException("远端发布包含非法包名、版本或重复包。");
                 }
             }
-            if (!names.Contains(ResourceSettings.DefaultPackageName))
+            string audioPackage = GameAudioConfiguration.PackageName;
+            if (!names.Contains(ResourceSettings.DefaultPackageName) ||
+                (!string.IsNullOrEmpty(audioPackage) && !names.Contains(audioPackage)) ||
+                (m_settings.CodeMode == EGameCodeMode.HybridCLR && !names.Contains(CODEPACKAGENAME)))
             {
                 throw new InvalidOperationException("远端发布缺少当前主包必需的资源包。");
             }

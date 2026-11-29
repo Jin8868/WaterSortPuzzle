@@ -1,0 +1,23 @@
+{
+  "Installer": "../Tools/Framework/Set-FrameworkModule.ps1",
+  "Modules": [
+    {
+      "ID": "Wwise",
+      "Title": "Wwise 音频",
+      "Description": "安装 Wwise 接入与音频包；卸载后使用 Unity 原生音频。SDK 与音频资源从本地备份恢复。",
+      "Enabled": false
+    },
+    {
+      "ID": "HybridCLR",
+      "Title": "HybridCLR 代码热更新",
+      "Description": "安装热更新包并切换代码启动方式；首次出包需用 HybridCLR Installer 准备对应版本的运行库。",
+      "Enabled": false
+    },
+    {
+      "ID": "Luban",
+      "Title": "Luban 配置表",
+      "Description": "安装配置表运行库并加载表数据；卸载后保留设计源表和独立的 JSON 关卡。",
+      "Enabled": true
+    }
+  ]
+}

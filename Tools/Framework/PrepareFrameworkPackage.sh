@@ -21,11 +21,17 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir "$incoming_path"
-git -C "$framework_path" archive --format=tar HEAD -- . \
-  ':(exclude)Runtime/AudioWwise' ':(exclude)Runtime/AudioWwise.meta' \
-  ':(exclude)Editor/WwiseAudio' ':(exclude)Editor/WwiseAudio.meta' \
-  ':(exclude)Tools~/Wwise' | tar -xf - -C "$incoming_path"
+paths=(.)
+if [[ ! -f "$repo_root/UnityProj/Assets/Scripts/Bootstrap/Wwise/Game.Wwise.asmdef" ]]; then
+  paths+=(':(exclude)Runtime/AudioWwise' ':(exclude)Runtime/AudioWwise.meta'
+    ':(exclude)Editor/WwiseAudio' ':(exclude)Editor/WwiseAudio.meta' ':(exclude)Tools~/Wwise')
+fi
+git -C "$framework_path" archive --format=tar HEAD -- "${paths[@]}" | tar -xf - -C "$incoming_path"
 test -f "$incoming_path/package.json"
+mkdir -p "$incoming_path/Tools~/Modules"
+for file in Editor/FrameworkModuleWindow.cs Editor/FrameworkModuleWindow.cs.meta Tools~/Modules/ModuleTransaction.ps1; do
+  cp "$framework_path/$file" "$incoming_path/$file"
+done
 git -C "$repo_root" apply --directory=LocalPackages/.alloy-package-staging/incoming Tools/Framework/GMEntryFPS.patch
 
 if [[ -e "$package_path" ]]; then
