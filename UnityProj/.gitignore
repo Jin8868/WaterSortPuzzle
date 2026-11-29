@@ -34,3 +34,11 @@
 # Local resource bundles and manually exported Players.
 /Bundles/
 /Build/
+
+# WeChat MiniGame SDK generated caches and package-copied templates/runtime files.
+# Keep Assets/WX-WASM-SDK-V2/Editor/MiniGameConfig.asset tracked.
+/TextToolDatas/
+/Assets/WebGLTemplates/
+/Assets/WebGLTemplates.meta
+/Assets/WX-WASM-SDK-V2/Runtime/
+/Assets/WX-WASM-SDK-V2/Runtime.meta

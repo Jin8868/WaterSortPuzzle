@@ -5,14 +5,12 @@
   <assembly fullname="Alloy.Runtime" preserve="all" />
   <assembly fullname="Game.Bootstrap" preserve="all" />
   <assembly fullname="Game.Runtime" preserve="all" ignoreIfMissing="1" />
-  <!-- YooAsset 按类型名反射创建离线与远端资源模式所用的文件系统。 -->
+  <!-- YooAsset 按类型名反射创建离线、远端与 WebGL 资源模式所用的文件系统。 -->
   <assembly fullname="YooAsset">
-    <type fullname="YooAsset.DefaultBuildinFileSystem" preserve="nothing">
-      <method signature="System.Void .ctor()" />
-    </type>
-    <type fullname="YooAsset.DefaultCacheFileSystem" preserve="nothing">
-      <method signature="System.Void .ctor()" />
-    </type>
+    <type fullname="YooAsset.DefaultBuildinFileSystem" preserve="all" />
+    <type fullname="YooAsset.DefaultCacheFileSystem" preserve="all" />
+    <type fullname="YooAsset.DefaultWebServerFileSystem" preserve="all" />
+    <type fullname="YooAsset.DefaultWebRemoteFileSystem" preserve="all" />
   </assembly>
   <!-- 热更新资源中的 AudioListener 不一定出现在主包场景中，显式保留对应引擎类型。 -->
   <assembly fullname="UnityEngine.AudioModule">

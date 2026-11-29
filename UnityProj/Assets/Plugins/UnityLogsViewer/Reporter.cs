@@ -2209,6 +2209,9 @@ public class Reporter : MonoBehaviour
     //read build information 
     IEnumerator readInfo()
     {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        yield break;
+#endif
         string prefFile = "build_info";
         string url = prefFile;
 

@@ -20,6 +20,13 @@
       "dependencies": {},
       "hash": "7c0f199fe0d3fc528024488ccd671e6c7b27745b"
     },
+    "com.qq.weixin.minigame": {
+      "version": "https://gitee.com/wechat-minigame/minigame-tuanjie-transform-sdk.git#915d4bf4f60ef0cd1c29316a8d67257185d609a7",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "915d4bf4f60ef0cd1c29316a8d67257185d609a7"
+    },
     "com.tuyoogame.yooasset": {
       "version": "https://github.com/tuyoogame/YooAsset.git?path=Assets/YooAsset#2.3.19",
       "depth": 0,

@@ -73,7 +73,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 0}
   m_AnchoredPosition: {x: 0, y: 120}
-  m_SizeDelta: {x: -10, y: 20}
+  m_SizeDelta: {x: -80, y: 20}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1032893985636019219
 MonoBehaviour:
@@ -249,6 +249,7 @@ GameObject:
   - component: {fileID: 3289286057903738452}
   - component: {fileID: 8463209236086586236}
   - component: {fileID: 5315734361931434572}
+  - component: {fileID: 5315734361931434573}
   m_Layer: 5
   m_Name: img_Bg
   m_TagString: Untagged
@@ -327,6 +328,20 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   m_AspectMode: 4
   m_AspectRatio: 1.776833
+--- !u!114 &5315734361931434573
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5036824636094596355}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2b9459dae82d88742b05127a53479e16, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  m_mode: 0
+  m_aspectRatio: 1.776833
 --- !u!1 &5220505154570004289
 GameObject:
   m_ObjectHideFlags: 0
@@ -475,10 +490,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 6614097394732984071}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -20, y: -370}
-  m_SizeDelta: {x: 400, y: 80}
+  m_AnchorMin: {x: 0.5, y: 0}
+  m_AnchorMax: {x: 0.5, y: 0}
+  m_AnchoredPosition: {x: 0, y: 200}
+  m_SizeDelta: {x: 960, y: 120}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8424233398819232365
 CanvasRenderer:
@@ -509,7 +524,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_FontData:
-    m_Font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
+    m_Font: {fileID: 12800000, guid: 41257b73e48f9f341a44726c59115b70, type: 3}
     m_FontSize: 36
     m_FontStyle: 0
     m_BestFit: 0
@@ -631,7 +646,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0}
   m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: -20.000002, y: 60}
+  m_AnchoredPosition: {x: 0, y: 60}
   m_SizeDelta: {x: 400, y: 80}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3186461639268824450
@@ -663,7 +678,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_FontData:
-    m_Font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
+    m_Font: {fileID: 12800000, guid: 41257b73e48f9f341a44726c59115b70, type: 3}
     m_FontSize: 36
     m_FontStyle: 0
     m_BestFit: 0

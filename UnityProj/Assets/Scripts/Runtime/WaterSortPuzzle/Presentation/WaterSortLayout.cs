@@ -32,9 +32,11 @@ namespace Game.WaterSortPuzzle
                 return Apply(bottles, 1824f, 536f, 396f);
 
             int count = bottles.Count;
+            // 竖屏下避免把少量瓶子排成单列竖排，4 个以内固定单行，更多瓶子按每行至少约 4 个限制最大行数。
+            int maxRows = count <= 4 ? 1 : Mathf.Max(2, Mathf.CeilToInt(count / 4f));
             int bestRows = 1;
             float bestScale = 0f;
-            for (int rows = 1; rows <= count; rows++)
+            for (int rows = 1; rows <= maxRows; rows++)
             {
                 float halfHeight = (rows - 1) * ROWSPACING * 0.5f;
                 float heightScale = Mathf.Min(above / (halfHeight + UPPERREACH), below / (halfHeight + LOWERREACH));
