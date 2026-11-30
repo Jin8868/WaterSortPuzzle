@@ -8,6 +8,7 @@
     "UniTask",
     "Unity.TextMeshPro",
     "Unity.ugui",
+    "Wx",
     "YooAsset"
   ],
   "includePlatforms": [],

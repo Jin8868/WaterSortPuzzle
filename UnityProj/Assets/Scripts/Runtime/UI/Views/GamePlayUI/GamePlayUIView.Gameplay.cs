@@ -323,9 +323,9 @@ namespace Game.UI
                 m_lastTimerSecond = Mathf.Max(0, Mathf.CeilToInt(m_controller.RemainingTime));
                 string timer = $"{m_lastTimerSecond / 60:00}:{m_lastTimerSecond % 60:00}";
                 string timerColor = m_lastTimerSecond <= COUNTDOWNSECONDS ? "#FF9081" : "#FFD786";
-                string timerLine = $"<size=64><b><color={timerColor}>{timer}</color></b></size>";
+                string timerLine = $"<size=52><b><color={timerColor}>{timer}</color></b></size>";
                 string levelInfo = m_controller.IsInfinity
-                    ? $"{m_levelLabel} · {m_controller.Score} 分" : GetHintLevelInfo();
+                    ? $"{m_levelLabel} · {m_controller.Score}分" : GetHintLevelInfo();
                 TxtLevelInfo.text = timerLine + "\n" + levelInfo;
             }
         }
