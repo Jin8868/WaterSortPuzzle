@@ -60,7 +60,7 @@ namespace Game
                 throw new InvalidOperationException("游戏入口需要业务初始化完成，且不能重复执行。");
             }
 
-            // 关卡资源全部校验成功后才打开首屏，选关界面直接使用已加载的目录。
+            // 首屏只读取选关摘要，进入关卡时再读取瓶子布局。
             m_hasStarted = true;
             var timer = Stopwatch.StartNew();
             await WaterSortLevelCatalog.LoadAsync(cancellationToken);

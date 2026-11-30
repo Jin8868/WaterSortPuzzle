@@ -92,7 +92,7 @@ namespace Game.UI
             if (!Progress.IsUnlocked(levelID))
                 throw new ArgumentOutOfRangeException(nameof(levelID), "关卡不存在或尚未解锁。");
 
-            StartLevel(levelID);
+            WaterSortNavigation.OpenLevelAsync(levelID).Forget();
         }
 
         internal void StartLevel(int levelID)

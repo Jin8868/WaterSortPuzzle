@@ -60,10 +60,10 @@ namespace Game.UI
                 return 0;
 
             // 按玩法和前置编号衔接各自的关卡链，不跨到其他模式。
-            bool challenge = WaterSortLevelCatalog.Get(m_controller.LevelID).IsChallenge;
+            bool challenge = WaterSortLevelCatalog.GetSummary(m_controller.LevelID).IsChallenge;
             for (int levelID = m_controller.LevelID + 1; levelID <= WaterSortLevelCatalog.Count; levelID++)
             {
-                LevelDefinition next = WaterSortLevelCatalog.Get(levelID);
+                LevelSummary next = WaterSortLevelCatalog.GetSummary(levelID);
                 if (next.IsInfinity == m_controller.IsInfinity && next.IsChallenge == challenge
                     && next.PrerequisiteID == m_controller.LevelID && Progress.IsUnlocked(levelID))
                     return levelID;
@@ -142,12 +142,15 @@ namespace Game.UI
                 return CanSubmit ? m_owner.ReturnToSelectionAsync() : UniTask.CompletedTask;
             }
 
-            private UniTask EnterNextLevelAsync()
+            private async UniTask EnterNextLevelAsync()
             {
-                if (CanSubmit && m_nextLevelID > 0)
-                    m_owner.EnterLevel(m_nextLevelID);
+                if (!CanSubmit || m_nextLevelID <= 0 || !Progress.IsUnlocked(m_nextLevelID))
+                    return;
 
-                return UniTask.CompletedTask;
+                // 读取期间可能返回选关页，只有原结算仍有效时才切换棋盘。
+                await WaterSortLevelCatalog.LoadLevelAsync(m_nextLevelID, CancellationToken.None);
+                if (CanSubmit)
+                    m_owner.StartLevel(m_nextLevelID);
             }
         }
     }

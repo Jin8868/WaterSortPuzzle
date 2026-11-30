@@ -75,6 +75,7 @@ namespace Game.WaterSortPuzzle
                 }
                 else
                 {
+                    await WaterSortLevelCatalog.LoadLevelAsync(levelID, cancellationToken);
                     var handle = await manager.OpenAsync(GameUI.GamePlayUI, cancellationToken);
                     try
                     {

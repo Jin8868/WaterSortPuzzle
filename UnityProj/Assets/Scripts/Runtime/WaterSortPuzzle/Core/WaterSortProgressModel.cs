@@ -66,7 +66,7 @@ namespace Game.WaterSortPuzzle
                 return false;
 
             LevelRecord record = Progress.Records[index];
-            return WaterSortLevelCatalog.Get(levelID).IsInfinity
+            return WaterSortLevelCatalog.GetSummary(levelID).IsInfinity
                 ? record.BestScore > 0
                 : record.HasCompletion || record.CompletedByGM;
         }
@@ -76,7 +76,7 @@ namespace Game.WaterSortPuzzle
             if (levelID < 1 || levelID > WaterSortLevelCatalog.Count)
                 return false;
 
-            int prerequisiteID = WaterSortLevelCatalog.Get(levelID).PrerequisiteID;
+            int prerequisiteID = WaterSortLevelCatalog.GetSummary(levelID).PrerequisiteID;
             if (prerequisiteID == 0 || IsCompleted(prerequisiteID))
                 return true;
 
@@ -102,7 +102,7 @@ namespace Game.WaterSortPuzzle
 
         internal void RecordCompletion(int levelID, int moveCount, float elapsedSeconds)
         {
-            if (!IsUnlocked(levelID) || WaterSortLevelCatalog.Get(levelID).IsInfinity
+            if (!IsUnlocked(levelID) || WaterSortLevelCatalog.GetSummary(levelID).IsInfinity
                 || moveCount < 0 || !IsValidTime(elapsedSeconds))
                 return;
 
@@ -129,7 +129,7 @@ namespace Game.WaterSortPuzzle
 
         internal void RecordBestScore(int levelID, int score)
         {
-            if (score <= 0 || !IsUnlocked(levelID) || !WaterSortLevelCatalog.Get(levelID).IsInfinity)
+            if (score <= 0 || !IsUnlocked(levelID) || !WaterSortLevelCatalog.GetSummary(levelID).IsInfinity)
                 return;
 
             int index = FindRecordIndex(levelID);
@@ -147,7 +147,7 @@ namespace Game.WaterSortPuzzle
             bool changed = false;
             for (int id = 1; id <= WaterSortLevelCatalog.Count; id++)
             {
-                if (WaterSortLevelCatalog.Get(id).IsChallenge)
+                if (WaterSortLevelCatalog.GetSummary(id).IsChallenge)
                     continue;
 
                 normalNumber++;
@@ -182,7 +182,7 @@ namespace Game.WaterSortPuzzle
             int number = 0;
             for (int id = 1; id <= WaterSortLevelCatalog.Count; id++)
             {
-                if (endlessNumber.HasValue && !WaterSortLevelCatalog.Get(id).IsInfinity)
+                if (endlessNumber.HasValue && !WaterSortLevelCatalog.GetSummary(id).IsInfinity)
                     continue;
 
                 number++;

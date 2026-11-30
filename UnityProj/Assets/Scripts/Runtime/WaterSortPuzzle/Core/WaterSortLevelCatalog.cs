@@ -19,7 +19,7 @@ namespace Game.WaterSortPuzzle
     }
 
     [Serializable]
-    public sealed class LevelDefinition
+    public class LevelSummary
     {
         /// <summary>从一开始的关卡编号。</summary>
         public int ID;
@@ -27,14 +27,8 @@ namespace Game.WaterSortPuzzle
         public string Name;
         /// <summary>解锁所需的已完成关卡编号；零表示直接解锁。</summary>
         public int PrerequisiteID;
-        /// <summary>每局的撤销次数；负一表示不限次数。</summary>
-        public int ReverseCount = GameDefine.DEFAULTREVERSECOUNT;
         /// <summary>关卡时限（秒）。</summary>
         public int MaxDurationSeconds;
-        /// <summary>无尽开局倒计时秒数，完成水瓶可以在总限时内续时。</summary>
-        public int InfinityStartSeconds = (int)WaterSortSettings.DURATION;
-        /// <summary>每次提示最多引导的步数，-1 表示全部，0 表示禁用。</summary>
-        public int HintSteps = 3;
         /// <summary>初始局面的最少倒水步数，-1 表示尚未配置或无尽模式。</summary>
         public int OptimalSteps = -1;
         /// <summary>是否应用反色规则。</summary>
@@ -43,9 +37,6 @@ namespace Game.WaterSortPuzzle
         public bool ChallengeMode;
         /// <summary>是否使用无尽模式规则。</summary>
         public bool IsInfinity;
-        /// <summary>按游戏布局顺序排列的初始瓶子。</summary>
-        public BottleDefinition[] Bottles;
-
         /// <summary>特殊配置关和无尽关归入选关页的挑战模式。</summary>
         public bool IsChallenge => ChallengeMode || IsInfinity;
 
@@ -53,6 +44,34 @@ namespace Game.WaterSortPuzzle
         public string DisplayName => int.TryParse(Name, out _)
             ? (IsInfinity ? $"无尽第 {Name} 关" : $"第 {Name} 关")
             : Name;
+
+    }
+
+    [Serializable]
+    public sealed class LevelIndexEntry : LevelSummary
+    {
+        /// <summary>该关完整配置的 YooAsset 地址。</summary>
+        public string Address;
+    }
+
+    [Serializable]
+    public sealed class WaterSortLevelIndex
+    {
+        /// <summary>按编号排列的选关摘要。</summary>
+        public LevelIndexEntry[] Levels;
+    }
+
+    [Serializable]
+    public sealed class LevelDefinition : LevelSummary
+    {
+        /// <summary>每局的撤销次数；负一表示不限次数。</summary>
+        public int ReverseCount = GameDefine.DEFAULTREVERSECOUNT;
+        /// <summary>无尽开局倒计时秒数，完成水瓶可以在总限时内续时。</summary>
+        public int InfinityStartSeconds = (int)WaterSortSettings.DURATION;
+        /// <summary>每次提示最多引导的步数，-1 表示全部，0 表示禁用。</summary>
+        public int HintSteps = 3;
+        /// <summary>按游戏布局顺序排列的初始瓶子。</summary>
+        public BottleDefinition[] Bottles;
 
         /// <summary>从关卡配置创建独立的瓶子数据。</summary>
         /// <returns>按配置顺序排列的瓶子。</returns>
@@ -72,82 +91,85 @@ namespace Game.WaterSortPuzzle
 
     public static class WaterSortLevelCatalog
     {
-        private const string LEVELDIRECTORY = "Assets/Res/Config/WaterSortLevels/"; // 包清单中的关卡资源目录。
+        private const string INDEXADDRESS = "Config/WaterSortLevelIndex"; // 选关摘要的资源地址。
         private const int MAXCOLORID = 7; // 调色板中有效的最大颜色编号。
         private const int INFINITYGROUPSIZE = 3; // 无尽模式每组参与生成的瓶子数。
 
-        private static LevelDefinition[] m_levels = Array.Empty<LevelDefinition>(); // 已验证的关卡目录。
+        private static LevelIndexEntry[] m_entries = Array.Empty<LevelIndexEntry>(); // 首屏使用的关卡摘要。
+        private static LevelDefinition[] m_levels = Array.Empty<LevelDefinition>(); // 已读取的完整关卡。
 
         public static int Count => m_levels.Length;
 
-        /// <summary>从默认资源包加载整个关卡目录。</summary>
+        /// <summary>从默认资源包加载选关摘要索引。</summary>
         /// <param name="cancellationToken">用于取消加载的令牌。</param>
         /// <returns>关卡目录就绪的任务。</returns>
         /// <exception cref="InvalidOperationException">默认资源包尚未初始化。</exception>
-        /// <exception cref="InvalidDataException">没有找到关卡，或者其中一份配置无效。</exception>
+        /// <exception cref="InvalidDataException">索引为空、编号不连续或缺少配置地址。</exception>
         public static async UniTask LoadAsync(CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            // 记录实际激活的清单版本，便于区分导出目录与设备上的资源版本。
             string packageName = ResourceSettings.DefaultPackageName;
             ResourcePackage package = YooAssets.TryGetPackage(packageName);
             if (package == null)
-            {
                 throw new InvalidOperationException($"关卡资源包尚未初始化：{packageName}。");
+
+            if (!package.CheckLocationValid(INDEXADDRESS))
+            {
+                throw new InvalidDataException(
+                    $"资源包 {packageName} 的活动清单 {package.GetPackageVersion()} 缺少关卡索引 {INDEXADDRESS}。");
             }
 
-            // 同一帧提交关卡读取，让资源系统共享正在加载的包，避免每关串行等待。
-            var pending = new List<UniTask<LevelDefinition>>();
-            foreach (AssetInfo asset in package.GetAllAssetInfos())
-            {
-                if (!asset.AssetPath.StartsWith(LEVELDIRECTORY, StringComparison.Ordinal)
-                    || !asset.AssetPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
+            // 首屏只读取索引，解锁关系和卡片信息均不依赖瓶子布局。
+            using var handle = await ResourceManager.Instance.LoadAssetAsync<TextAsset>(
+                INDEXADDRESS, packageName, cancellationToken: cancellationToken);
+            var index = JsonUtility.FromJson<WaterSortLevelIndex>(handle.Asset.text);
+            if (index?.Levels == null || index.Levels.Length == 0)
+                throw new InvalidDataException("关卡索引为空。");
 
-                pending.Add(LoadLevelAsync(asset, packageName, cancellationToken));
-            }
-
-            // 按编号确认目录完整，全部验证成功后再替换运行时目录。
-            if (pending.Count == 0)
+            for (int position = 0; position < index.Levels.Length; position++)
             {
-                throw new InvalidDataException($"关卡目录中没有 JSON 资源：{LEVELDIRECTORY}。");
-            }
-
-            LevelDefinition[] levels = await UniTask.WhenAll(pending);
-            Array.Sort(levels, CompareLevels);
-            for (int index = 0; index < levels.Length; index++)
-            {
-                if (levels[index].ID != index + 1)
-                {
-                    throw new InvalidDataException($"关卡编号须从 1 起连续且唯一，预期 {index + 1}。");
-                }
+                LevelIndexEntry entry = index.Levels[position];
+                if (entry == null || entry.ID != position + 1 || string.IsNullOrEmpty(entry.Address))
+                    throw new InvalidDataException($"关卡索引第 {position + 1} 项无效。");
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            m_levels = levels;
+            m_entries = index.Levels;
+            m_levels = new LevelDefinition[m_entries.Length];
         }
 
-        private static async UniTask<LevelDefinition> LoadLevelAsync(
-            AssetInfo asset, string packageName, CancellationToken cancellationToken)
+        internal static LevelIndexEntry GetSummary(int levelID)
         {
-            using (IAssetHandle<TextAsset> handle = await ResourceManager.Instance.LoadAssetAsync<TextAsset>(
-                asset.Address, packageName, cancellationToken: cancellationToken))
-            {
-                try
-                {
-                    return Parse(handle.Asset.text);
-                }
-                catch (InvalidDataException exception)
-                {
-                    throw new InvalidDataException($"关卡文件无效：{asset.AssetPath}。{exception.Message}", exception);
-                }
-            }
+            if (levelID < 1 || levelID > m_entries.Length)
+                throw new ArgumentOutOfRangeException(nameof(levelID));
+
+            return m_entries[levelID - 1];
+        }
+
+        internal static async UniTask LoadLevelAsync(int levelID, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            LevelIndexEntry entry = GetSummary(levelID);
+            var levels = m_levels;
+            if (levels[levelID - 1] != null)
+                return;
+
+            using var handle = await ResourceManager.Instance.LoadAssetAsync<TextAsset>(
+                entry.Address, ResourceSettings.DefaultPackageName, cancellationToken: cancellationToken);
+            LevelDefinition level = Parse(handle.Asset.text);
+            if (level.ID != levelID)
+                throw new InvalidDataException($"关卡 {levelID} 与配置 {entry.Address} 的编号不一致。");
+
+            // 完整校验通过后才缓存，取消或读取失败时仍可重试。
+            cancellationToken.ThrowIfCancellationRequested();
+            levels[levelID - 1] = level;
         }
 
         /// <summary>清空已加载的关卡目录。</summary>
         public static void Unload()
         {
+            m_entries = Array.Empty<LevelIndexEntry>();
             m_levels = Array.Empty<LevelDefinition>();
         }
 
@@ -192,6 +214,7 @@ namespace Game.WaterSortPuzzle
         /// <param name="levelID">从一开始的关卡编号。</param>
         /// <returns>对应关卡配置。</returns>
         /// <exception cref="ArgumentOutOfRangeException">关卡编号超出范围。</exception>
+        /// <exception cref="InvalidOperationException">该关完整配置尚未加载。</exception>
         public static LevelDefinition Get(int levelID)
         {
             if (levelID < 1 || levelID > m_levels.Length)
@@ -199,7 +222,7 @@ namespace Game.WaterSortPuzzle
                 throw new ArgumentOutOfRangeException(nameof(levelID));
             }
 
-            return m_levels[levelID - 1];
+            return m_levels[levelID - 1] ?? throw new InvalidOperationException($"关卡 {levelID} 尚未加载。");
         }
 
         private static void ValidateBottles(LevelDefinition level)
@@ -245,9 +268,5 @@ namespace Game.WaterSortPuzzle
             }
         }
 
-        private static int CompareLevels(LevelDefinition left, LevelDefinition right)
-        {
-            return left.ID.CompareTo(right.ID);
-        }
     }
 }

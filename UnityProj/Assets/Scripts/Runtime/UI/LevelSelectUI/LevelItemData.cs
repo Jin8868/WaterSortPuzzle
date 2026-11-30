@@ -6,7 +6,7 @@ namespace Game
     internal sealed class LevelItemData
     {
         internal LevelItemData(
-            LevelDefinition level,
+            LevelSummary level,
             bool unlocked,
             bool completed,
             int bestScore,
@@ -32,7 +32,7 @@ namespace Game
         internal bool IsInfinity { get; }
         internal bool IsChallenge { get; }
 
-        private static string GetStatusText(LevelDefinition level, bool completed)
+        private static string GetStatusText(LevelSummary level, bool completed)
         {
             if (level.IsInfinity)
             {

@@ -70,7 +70,7 @@ namespace Game.UI
             m_levelItems.Clear();
             for (int levelID = 1; levelID <= WaterSortLevelCatalog.Count; levelID++)
             {
-                LevelDefinition level = WaterSortLevelCatalog.Get(levelID);
+                LevelSummary level = WaterSortLevelCatalog.GetSummary(levelID);
                 if (level.IsChallenge != challenge)
                     continue;
 
