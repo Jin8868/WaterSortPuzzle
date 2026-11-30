@@ -68,6 +68,8 @@ namespace Game.Editor
                     throw new BuildFailedException($"微信小游戏生成并转换失败：{exportResult}");
                 }
 
+                InstallShareCard(Path.Combine(exportRoot, "minigame"));
+
                 // 3. 未配置 CDN 时自动同步 YooAsset 本地分包与 XHR 拦截脚本。
                 if (string.IsNullOrWhiteSpace(config.ProjectConf.CDN))
                 {
@@ -83,6 +85,19 @@ namespace Game.Editor
             }
 
             Debug.Log($"[WeChatExport] 一键出微信包完成：{Path.Combine(exportRoot, "minigame")}");
+        }
+
+        private static void InstallShareCard(string gameDirectory)
+        {
+            // 微信菜单直接使用包内图片，在 Unity 场景加载前也可以分享。
+            const string SHARECALLBACK = "wx.onShareAppMessage(() => ({ imageUrl: 'images/ShareCard.jpg' }));";
+            string images = Path.Combine(gameDirectory, "images");
+            Directory.CreateDirectory(images);
+            File.Copy(Path.Combine(Application.dataPath, "Editor/WeChatArt/ShareCard.jpg"),
+                Path.Combine(images, "ShareCard.jpg"), true);
+            string entry = Path.Combine(gameDirectory, "game.js");
+            if (!File.ReadAllText(entry).Contains(SHARECALLBACK))
+                File.AppendAllText(entry, "\n" + SHARECALLBACK + "\n", new UTF8Encoding(false));
         }
 
         private static void EnsureDefaultPackageBuilt()

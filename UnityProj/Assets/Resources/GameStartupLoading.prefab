@@ -327,7 +327,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   m_AspectMode: 4
-  m_AspectRatio: 1.776833
+  m_AspectRatio: 0.562799
 --- !u!114 &5315734361931434573
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -341,7 +341,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   m_mode: 0
-  m_aspectRatio: 1.776833
+  m_aspectRatio: 0.562799
 --- !u!1 &5220505154570004289
 GameObject:
   m_ObjectHideFlags: 0

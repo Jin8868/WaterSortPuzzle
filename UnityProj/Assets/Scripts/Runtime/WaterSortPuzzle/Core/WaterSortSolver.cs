@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+#if UNITY_WEBGL && !UNITY_EDITOR
+using System.Diagnostics;
+using Cysharp.Threading.Tasks;
+#endif
 using System.Threading;
 
 namespace Game.WaterSortPuzzle
@@ -51,13 +55,64 @@ namespace Game.WaterSortPuzzle
             IReadOnlyList<BottleData> bottles,
             CancellationToken cancellationToken = default)
         {
+            Search search = PrepareSearch(bottles, cancellationToken, out ulong[] initial);
+            if (search == null)
+                return m_unsolvable;
+
+            // 缓存用尽后，编辑器及后台线程仍可继续精确搜索。
+            WaterSortSolution solution;
+            int nextBound;
+            while (!search.Advance(out solution, out nextBound))
+                cancellationToken.ThrowIfCancellationRequested();
+
+            return solution ?? search.SearchByDepth(initial, nextBound);
+        }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        internal static async UniTask<WaterSortSolution> SolveHintAsync(
+            IReadOnlyList<BottleData> bottles, int timeoutMilliseconds, CancellationToken cancellationToken)
+        {
+            const int FRAMEMILLISECONDS = 3;
+            var timer = Stopwatch.StartNew();
+            Search search = PrepareSearch(bottles, cancellationToken, out _);
+            if (search == null)
+                return m_unsolvable;
+
+            // 在节点扩展之间让出主线程，保留待查局面及最短路径。
+            long sliceStart = timer.ElapsedMilliseconds;
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                long elapsed = timer.ElapsedMilliseconds;
+                if (elapsed >= timeoutMilliseconds)
+                    throw new TimeoutException();
+
+                if (elapsed - sliceStart >= FRAMEMILLISECONDS)
+                {
+                    await UniTask.NextFrame(cancellationToken: cancellationToken);
+                    sliceStart = timer.ElapsedMilliseconds;
+                    continue;
+                }
+
+                if (search.Advance(out WaterSortSolution solution, out _))
+                {
+                    // 微信端达到状态上限时结束本次提示，避免在主线程递归深搜。
+                    return solution;
+                }
+            }
+        }
+#endif
+
+        private static Search PrepareSearch(
+            IReadOnlyList<BottleData> bottles, CancellationToken cancellationToken, out ulong[] initial)
+        {
             if (bottles == null)
                 throw new ArgumentNullException(nameof(bottles));
 
             cancellationToken.ThrowIfCancellationRequested();
             var colors = new Dictionary<int, int>();
             var totals = new List<int> { 0 };
-            var initial = new ulong[bottles.Count];
+            initial = new ulong[bottles.Count];
             int layerCount = 0;
             for (int index = 0; index < bottles.Count; index++)
             {
@@ -97,13 +152,13 @@ namespace Game.WaterSortPuzzle
             foreach (int total in totals)
             {
                 if (total % BottleData.CAPACITY != 0)
-                    return m_unsolvable;
+                    return null;
             }
 
             cancellationToken.ThrowIfCancellationRequested();
             var search = new Search(initial.Length, layerCount / BottleData.CAPACITY, totals, cancellationToken);
-            WaterSortSolution solution = search.SearchShortest(initial, out int nextBound);
-            return solution ?? search.SearchByDepth(initial, nextBound);
+            search.Begin(initial);
+            return search;
         }
 
         private static int Count(ulong bottle)
@@ -142,6 +197,7 @@ namespace Game.WaterSortPuzzle
 
         private sealed class Search
         {
+            private MinHeap m_open = new MinHeap(); // 待扩展局面，按预计总步数排序。
             private readonly int m_goalSegments; // 目标局面中的同色连续段数。
             private readonly int[] m_goalBottomCounts; // 完成时各颜色应占据的瓶底数量。
             private readonly int[] m_bottomDeficits; // 复用的各色瓶底缺口缓冲区。
@@ -166,50 +222,57 @@ namespace Game.WaterSortPuzzle
                 m_keyBuffer = new char[bottleCount * 4];
             }
 
-            internal WaterSortSolution SearchShortest(ulong[] initial, out int nextBound)
+            internal void Begin(ulong[] initial)
             {
-                var open = new MinHeap();
                 string key = CreateKey(initial);
                 m_distances.Add(key, 0);
-                open.Push(new Node(initial, key, null, Estimate(initial)));
+                m_open.Push(new Node(initial, key, null, Estimate(initial)));
+            }
 
-                while (open.Count > 0)
+            internal bool Advance(out WaterSortSolution solution, out int nextBound)
+            {
+                m_cancellationToken.ThrowIfCancellationRequested();
+                nextBound = 0;
+                solution = null;
+                if (m_open.Count == 0)
                 {
-                    m_cancellationToken.ThrowIfCancellationRequested();
-                    Node current = open.Pop();
-                    if (m_distances[current.Key] != current.Distance)
-                        continue;
-
-                    if (current.Estimate == 0)
-                    {
-                        nextBound = 0;
-                        return CreateSolution(current);
-                    }
-
-                    // 当前最低估价仍是全局下界，可用它作为深度搜索的首个阈值。
-                    if (m_distances.Count >= CACHESIZE)
-                    {
-                        nextBound = current.Priority;
-                        return null;
-                    }
-
-                    foreach (WaterSortStep step in EnumerateSteps(current.Bottles))
-                    {
-                        ulong[] next = (ulong[])current.Bottles.Clone();
-                        ApplyStep(next, step);
-                        string nextKey = CreateKey(next);
-                        int distance = current.Distance + 1;
-                        if (m_distances.TryGetValue(nextKey, out int known) && known <= distance)
-                            continue;
-
-                        m_distances[nextKey] = distance;
-                        var path = new Path(current.Path, step, distance);
-                        open.Push(new Node(next, nextKey, path, Estimate(next)));
-                    }
+                    solution = m_unsolvable;
+                    return true;
                 }
 
-                nextBound = 0;
-                return m_unsolvable;
+                Node current = m_open.Pop();
+                if (m_distances[current.Key] != current.Distance)
+                    return false;
+
+                if (current.Estimate == 0)
+                {
+                    solution = CreateSolution(current);
+                    return true;
+                }
+
+                // 释放待查队列，当前最低估价可作为深度搜索的首个阈值。
+                if (m_distances.Count >= CACHESIZE)
+                {
+                    m_open = null;
+                    nextBound = current.Priority;
+                    return true;
+                }
+
+                foreach (WaterSortStep step in EnumerateSteps(current.Bottles))
+                {
+                    ulong[] next = (ulong[])current.Bottles.Clone();
+                    ApplyStep(next, step);
+                    string nextKey = CreateKey(next);
+                    int distance = current.Distance + 1;
+                    if (m_distances.TryGetValue(nextKey, out int known) && known <= distance)
+                        continue;
+
+                    m_distances[nextKey] = distance;
+                    var path = new Path(current.Path, step, distance);
+                    m_open.Push(new Node(next, nextKey, path, Estimate(next)));
+                }
+
+                return false;
             }
 
             internal WaterSortSolution SearchByDepth(ulong[] bottles, int bound)

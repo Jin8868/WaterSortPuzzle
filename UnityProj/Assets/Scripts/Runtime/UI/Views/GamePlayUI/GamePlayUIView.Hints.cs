@@ -197,16 +197,30 @@ namespace Game.UI
 
             // 分别记录局面失效和搜索超时，只有当前局面的超时才提示重试。
             using var search = new CancellationTokenSource();
+#if !UNITY_WEBGL || UNITY_EDITOR
             using var budget = new CancellationTokenSource(HINTSEARCHMILLISECONDS);
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(search.Token, budget.Token);
+#endif
             m_hintSearch = search;
             UpdateHintLabel("提示\n计算中");
             try
             {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                WaterSortSolution plan = await WaterSortSolver.SolveHintAsync(
+                    snapshot, HINTSEARCHMILLISECONDS, search.Token);
+                if (plan == null && !search.IsCancellationRequested)
+                {
+                    StopHints();
+                    m_hintFeedback = "局面较复杂，请倒一步后重试";
+                    RefreshLevelInfo();
+                    return;
+                }
+#else
                 await UniTask.SwitchToThreadPool();
                 WaterSortSolution plan = WaterSortSolver.Solve(snapshot, cancellation.Token);
                 cancellation.Token.ThrowIfCancellationRequested();
                 await UniTask.SwitchToMainThread();
+#endif
                 if (!search.IsCancellationRequested)
                 {
                     if (plan.Steps.Count == 0)
@@ -224,7 +238,15 @@ namespace Game.UI
                     RefreshLevelInfo();
                 }
             }
+#if UNITY_WEBGL && !UNITY_EDITOR
+            catch (OperationCanceledException) when (search.IsCancellationRequested)
+            {
+                // 倒水、撤销或退出后，旧局面的结果失效。
+            }
+            catch (TimeoutException)
+#else
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+#endif
             {
                 await UniTask.SwitchToMainThread();
                 if (!search.IsCancellationRequested)
