@@ -25,23 +25,7 @@ namespace Game.WaterSortPuzzle
             if (m_progress != null)
                 return;
 
-            string path = Path.Combine(Application.persistentDataPath, FILENAME);
-            string json;
-            try
-            {
-                using (var reader = new StreamReader(path))
-                {
-                    json = await reader.ReadToEndAsync();
-                }
-            }
-            catch (FileNotFoundException)
-            {
-                json = null;
-            }
-            catch (DirectoryNotFoundException)
-            {
-                json = null;
-            }
+            string json = await WaterSortLocalStorage.ReadTextAsync(FILENAME, cancellationToken);
 
             // 首次启动使用空存档；现有存档须通过验证后才替换内存数据。
             cancellationToken.ThrowIfCancellationRequested();
@@ -211,19 +195,8 @@ namespace Game.WaterSortPuzzle
 
         internal void DeleteSave()
         {
-            // 先删除临时文件；正式文件删除成功后再发布空快照。
-            string directory = Application.persistentDataPath;
-            try
-            {
-                string path = Path.Combine(directory, FILENAME);
-                File.Delete(path + ".tmp");
-                File.Delete(path);
-            }
-            catch (DirectoryNotFoundException)
-            {
-                // 首次启动尚未创建存档目录时，磁盘已处于空档状态。
-            }
-
+            // 先删除持久化存档，删除成功后再发布空快照。
+            WaterSortLocalStorage.Delete(FILENAME);
             m_progress = new ProgressData { Version = SAVEVERSION, Records = new List<LevelRecord>() };
         }
 
@@ -292,18 +265,7 @@ namespace Game.WaterSortPuzzle
         private void SaveRecords(List<LevelRecord> records)
         {
             var pendingProgress = new ProgressData { Version = SAVEVERSION, Records = records };
-            string directory = Application.persistentDataPath;
-            string path = Path.Combine(directory, FILENAME);
-            string temporaryPath = path + ".tmp";
-
-            // 先写入同一目录，再替换正式文件，避免半写的内容被当成存档读取。
-            Directory.CreateDirectory(directory);
-            File.WriteAllText(temporaryPath, JsonUtility.ToJson(pendingProgress));
-            if (File.Exists(path))
-                File.Replace(temporaryPath, path, null);
-            else
-                File.Move(temporaryPath, path);
-
+            WaterSortLocalStorage.WriteText(FILENAME, JsonUtility.ToJson(pendingProgress));
             m_progress = pendingProgress;
         }
 

@@ -104,18 +104,8 @@ namespace Game.WaterSortPuzzle
 
             try
             {
-                // 在同一目录完成写入后替换正式文件，保留上次成功保存的内容直至提交。
-                string directory = Application.persistentDataPath;
-                string path = Path.Combine(directory, FILENAME);
-                string temporaryPath = path + ".tmp";
                 m_settings.Version = SAVEVERSION;
-                Directory.CreateDirectory(directory);
-                File.WriteAllText(temporaryPath, JsonUtility.ToJson(m_settings));
-                if (File.Exists(path))
-                    File.Replace(temporaryPath, path, null);
-                else
-                    File.Move(temporaryPath, path);
-
+                WaterSortLocalStorage.WriteText(FILENAME, JsonUtility.ToJson(m_settings));
                 m_isDirty = false;
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException
@@ -130,11 +120,10 @@ namespace Game.WaterSortPuzzle
         {
             try
             {
-                string path = Path.Combine(Application.persistentDataPath, FILENAME);
-                string json;
-                using (var reader = new StreamReader(path))
+                string json = await WaterSortLocalStorage.ReadTextAsync(FILENAME, CancellationToken.None);
+                if (json == null)
                 {
-                    json = await reader.ReadToEndAsync();
+                    return null;
                 }
 
                 // 从默认值覆盖读取，兼容缺少单个音频字段的设置文件。
