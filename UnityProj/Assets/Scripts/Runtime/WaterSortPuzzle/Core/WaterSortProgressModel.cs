@@ -12,7 +12,7 @@ namespace Game.WaterSortPuzzle
     internal sealed class WaterSortProgressModel : ModelBase
     {
         private const string FILENAME = "WaterSortProgress.json"; // 本地进度存档文件名。
-        private const int SAVEVERSION = 1; // 当前存档结构版本。
+        private const int SAVEVERSION = 2; // 当前存档结构版本。
 
         private ProgressData m_progress; // 已成功加载或保存的进度快照。
 
@@ -65,7 +65,8 @@ namespace Game.WaterSortPuzzle
                 return true;
 
             int index = FindRecordIndex(levelID);
-            return index >= 0 && Progress.Records[index].UnlockedByGM;
+            return index >= 0 && (Progress.Records[index].UnlockedByGM
+                || Progress.Records[index].UnlockedBeforeReorder);
         }
 
         internal bool TryGetLevelRecord(int levelID, out int bestMoveCount, out float fastestSeconds)
@@ -213,7 +214,8 @@ namespace Game.WaterSortPuzzle
             }
 
             // 读取时拒绝版本不兼容、字段无效和关卡记录重复的存档。
-            if (progress == null || progress.Version != SAVEVERSION || progress.Records == null)
+            if (progress == null || progress.Records == null
+                || (progress.Version != 1 && progress.Version != SAVEVERSION))
                 throw new InvalidDataException("关卡进度存档的结构或版本无效。");
 
             var levelIDs = new HashSet<int>();
@@ -221,13 +223,61 @@ namespace Game.WaterSortPuzzle
             {
                 bool validResult = record.HasCompletion
                     ? record.BestScore == 0 && record.BestMoveCount >= 0 && IsValidTime(record.FastestSeconds)
-                    : (record.BestScore > 0 || ((record.CompletedByGM || record.UnlockedByGM) && record.BestScore == 0))
+                    : (record.BestScore > 0 || ((record.CompletedByGM || record.UnlockedByGM
+                            || record.UnlockedBeforeReorder) && record.BestScore == 0))
                         && record.BestMoveCount == 0 && record.FastestSeconds == 0f;
                 if (record.LevelID < 1 || !validResult || !levelIDs.Add(record.LevelID))
                     throw new InvalidDataException($"关卡进度存档包含无效记录，关卡编号 {record.LevelID}。");
             }
 
+            if (progress.Version == 1)
+                MigrateLevelOrder(progress);
             return progress;
+        }
+
+        private static void MigrateLevelOrder(ProgressData progress)
+        {
+            // 旧版普通关 7、5、6 分别移动到新版 5、6、7，成绩随原题迁移。
+            var completed = new HashSet<int>();
+            var positions = new Dictionary<int, int>();
+            for (int index = 0; index < progress.Records.Count; index++)
+            {
+                LevelRecord record = progress.Records[index];
+                if (record.HasCompletion || record.CompletedByGM)
+                    completed.Add(record.LevelID);
+
+                record.LevelID = MapPreviousLevel(record.LevelID);
+                progress.Records[index] = record;
+                positions.Add(record.LevelID, index);
+            }
+
+            // 保留此前能进入的题目，包括尚未产生通关记录的下一关。
+            for (int previousID = 5; previousID <= 8; previousID++)
+            {
+                if (!completed.Contains(previousID - 1) && !completed.Contains(previousID))
+                    continue;
+
+                int levelID = MapPreviousLevel(previousID);
+                if (positions.TryGetValue(levelID, out int position))
+                {
+                    LevelRecord record = progress.Records[position];
+                    record.UnlockedBeforeReorder = true;
+                    progress.Records[position] = record;
+                }
+                else
+                {
+                    progress.Records.Add(new LevelRecord { LevelID = levelID, UnlockedBeforeReorder = true });
+                }
+            }
+
+            progress.Version = SAVEVERSION;
+        }
+
+        private static int MapPreviousLevel(int levelID)
+        {
+            if (levelID == 7) return 5;
+            if (levelID == 5 || levelID == 6) return levelID + 1;
+            return levelID;
         }
 
         private static bool IsValidTime(float seconds)
@@ -256,6 +306,7 @@ namespace Game.WaterSortPuzzle
             else
             {
                 record.UnlockedByGM = records[index].UnlockedByGM;
+                record.UnlockedBeforeReorder = records[index].UnlockedBeforeReorder;
                 records[index] = record;
             }
 
@@ -293,6 +344,9 @@ namespace Game.WaterSortPuzzle
 
             /// <summary>GM 直接授予进入权限，独立于通关和得分。</summary>
             public bool UnlockedByGM;
+
+            /// <summary>调整关卡顺序之前已开放的原题。</summary>
+            public bool UnlockedBeforeReorder;
 
             /// <summary>有限关卡最少步数。</summary>
             public int BestMoveCount;

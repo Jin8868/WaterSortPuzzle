@@ -33,7 +33,8 @@ namespace Game.UI
         private bool m_saveFailed; // 结算写盘失败时向玩家说明成绩状态。
 
         private static WaterSortProgressModel Progress => ModelManager.Instance.Get<WaterSortProgressModel>();
-        private bool CanPlay => m_playing && !m_navigating && m_confirmationRequest == null && !m_controller.IsStopped;
+        private bool CanPlay => m_playing && !m_navigating && m_confirmationRequest == null
+            && !m_controller.IsStopped && !m_controller.RewardPending;
 
         internal async UniTask PrepareGameplayAsync(CancellationToken cancellationToken)
         {
@@ -110,6 +111,7 @@ namespace Game.UI
                 return;
 
             // 先终止命令，再回收视图和解除本局的事件订阅。
+            CancelReward();
             m_playing = false;
             StopGameplayAudio();
             m_navigationVersion++;
@@ -138,6 +140,20 @@ namespace Game.UI
         {
             if (!m_playing)
                 return;
+
+            // 广告结束回到前台的第一帧也略过计时，避免把后台停留计入本局。
+            if (m_controller.RewardPending)
+            {
+                int result = WaterSortWeChatAds.RewardResult;
+                if (result != 0)
+                {
+                    m_controller.RewardPending = false;
+                    if (result == 1)
+                        m_controller.GrantRewardedReverse();
+                    RefreshButtons();
+                }
+                return;
+            }
 
             float deltaTime = Time.unscaledDeltaTime;
             m_controller.Tick(deltaTime);
@@ -218,6 +234,7 @@ namespace Game.UI
 
         private void HandleLevelLoaded()
         {
+            CancelReward();
             m_saveFailed = false;
             StartGameplayAudio();
             InvalidateConfirmation();
@@ -301,12 +318,13 @@ namespace Game.UI
             bool canPlay = CanPlay;
             BtnBack.interactable = canPlay || CanLeaveWithoutResult;
             BtnReset.interactable = canPlay;
-            BtnRetrun.interactable = canPlay && m_controller.CanReverse;
+            BtnRetrun.interactable = canPlay && (m_controller.CanReverse || CanOfferReward);
             BtnHint.interactable = CanStartHints;
             if (m_lastReverse != m_controller.ReverseRemaining)
             {
                 m_lastReverse = m_controller.ReverseRemaining;
-                TxtTiems.text = m_lastReverse < 0 ? "∞" : m_lastReverse.ToString();
+                TxtTiems.text = m_lastReverse == 0 && WaterSortWeChatAds.RewardAvailable
+                    ? "视频+1" : m_lastReverse < 0 ? "∞" : m_lastReverse.ToString();
             }
         }
 
@@ -346,9 +364,33 @@ namespace Game.UI
             if (!CanPlay)
                 return;
 
+            if (CanOfferReward)
+            {
+                OpenConfirmationAsync("增加撤销次数", "完整观看一段视频，本局增加一次撤销机会。", BeginReward).Forget();
+                return;
+            }
+
             m_controller.Reverse();
             RefreshLevelInfo();
             RefreshButtons();
+        }
+
+        private bool CanOfferReward => WaterSortWeChatAds.RewardAvailable && m_controller.CanEarnReverse;
+
+        private void BeginReward()
+        {
+            if (CanPlay && CanOfferReward)
+                m_controller.RewardPending = WaterSortWeChatAds.BeginReward();
+            RefreshButtons();
+        }
+
+        private void CancelReward()
+        {
+            if (!m_controller.RewardPending)
+                return;
+
+            m_controller.RewardPending = false;
+            WaterSortWeChatAds.CancelReward();
         }
 
         private void HandleReset()
@@ -469,10 +511,11 @@ namespace Game.UI
                 Debug.LogException(exception);
             }
 
+            WaterSortWeChatAds.RecordSettlement();
             ShowResultAsync().Forget();
         }
 
-        private async UniTask ReturnToSelectionAsync()
+        private async UniTask ReturnToSelectionAsync(bool fromResult = false)
         {
             // 选关页加载期间阻止重复操作，失败后仍可通过返回按钮重试。
             int version = m_navigationVersion;
@@ -480,7 +523,10 @@ namespace Game.UI
             RefreshButtons();
             try
             {
+                bool allowInterstitial = fromResult && m_controller.LevelID != 1;
                 await WaterSortNavigation.OpenSelectionAsync();
+                if (allowInterstitial)
+                    WaterSortWeChatAds.ShowInterstitial();
             }
             finally
             {

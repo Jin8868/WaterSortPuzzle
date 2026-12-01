@@ -13,11 +13,27 @@ namespace Game.UI
         private bool m_bound; // 首次绑定后复用列表和可见项。
         private bool m_challenge; // 当前显示的关卡模式。
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern int WaterSortGameClubAvailable();
+
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern void WaterSortOpenGameClub();
+#endif
+
         protected override void OnCreate()
         {
             View.NormalModeButton.onClick.AddListener(ShowNormalMode);
             View.ChallengeModeButton.onClick.AddListener(ShowChallengeMode);
             View.SettingsButton.onClick.AddListener(OpenSettings);
+
+            // 仅在支持小游戏页面能力的微信客户端开放游戏圈。
+#if UNITY_WEBGL && !UNITY_EDITOR
+            View.ConfigureGameClub(WaterSortGameClubAvailable() != 0);
+            View.GameClubButton.onClick.AddListener(WaterSortOpenGameClub);
+#else
+            View.ConfigureGameClub(false);
+#endif
         }
 
         protected override void OnInitData(UIEmptyData data)
@@ -31,16 +47,25 @@ namespace Game.UI
             Display(WaterSortNavigation.ChallengeSelected);
         }
 
+        protected override void OnOpen() => View.SetAdPageActive(true);
+        protected override void OnPause() => View.SetAdPageActive(false);
+        protected override void OnClose() => View.SetAdPageActive(false);
+
         protected override void OnResume()
         {
+            View.SetAdPageActive(true);
             Display(WaterSortNavigation.ChallengeSelected);
         }
 
         protected override void OnDispose()
         {
+            View.SetAdPageActive(false);
             View.NormalModeButton.onClick.RemoveListener(ShowNormalMode);
             View.ChallengeModeButton.onClick.RemoveListener(ShowChallengeMode);
             View.SettingsButton.onClick.RemoveListener(OpenSettings);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            View.GameClubButton.onClick.RemoveListener(WaterSortOpenGameClub);
+#endif
         }
 
         private void ShowNormalMode()

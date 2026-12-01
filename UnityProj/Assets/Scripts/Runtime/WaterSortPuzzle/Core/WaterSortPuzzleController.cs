@@ -45,6 +45,16 @@ namespace Game.WaterSortPuzzle
         public double ElapsedSeconds { get; private set; }
         public float RemainingTime { get; private set; }
         public int ReverseRemaining { get; private set; }
+        internal bool RewardPending { get; set; }
+        internal bool CanEarnReverse => !RewardPending && !IsStopped && !m_resetting && ReverseRemaining == 0
+            && m_commands.Count > 0 && m_activeCommands.Count == 0;
+
+        internal void GrantRewardedReverse()
+        {
+            if (CanEarnReverse)
+                ReverseRemaining = 1;
+        }
+
         public bool CanReverse => !IsStopped && !m_resetting && ReverseRemaining != 0 && m_commands.Count > 0;
         public bool IsStopped { get; private set; }
         public bool IsCompleted { get; private set; }
@@ -109,7 +119,7 @@ namespace Game.WaterSortPuzzle
         /// <returns>输入被处理时返回真。</returns>
         public bool TrySelect(BottleData bottle)
         {
-            if (IsStopped || m_resetting || bottle == null || !m_bottles.Contains(bottle))
+            if (RewardPending || IsStopped || m_resetting || bottle == null || !m_bottles.Contains(bottle))
                 return false;
             if (bottle == m_selectedBottle || bottle.IsFinish())
             {
@@ -128,7 +138,7 @@ namespace Game.WaterSortPuzzle
         /// <returns>命令创建成功时返回真。</returns>
         public bool TryPour(BottleData source, BottleData target)
         {
-            if (IsStopped || m_resetting || source == null || target == null || source == target
+            if (RewardPending || IsStopped || m_resetting || source == null || target == null || source == target
                 || !m_bottles.Contains(source) || !m_bottles.Contains(target) || !CanSource(source)
                 || target.IsFull() || HasOutgoing(target)
                 || (target.State != EBottleState.Idle && target.State != EBottleState.BeingPour)

@@ -139,7 +139,7 @@ namespace Game.UI
 
             private UniTask ReturnToSelectionAsync()
             {
-                return CanSubmit ? m_owner.ReturnToSelectionAsync() : UniTask.CompletedTask;
+                return CanSubmit ? m_owner.ReturnToSelectionAsync(true) : UniTask.CompletedTask;
             }
 
             private async UniTask EnterNextLevelAsync()

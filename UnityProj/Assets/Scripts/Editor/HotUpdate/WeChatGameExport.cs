@@ -60,8 +60,11 @@ namespace Game.Editor
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
 
+            string previousPythonUtf8 = Environment.GetEnvironmentVariable("PYTHONUTF8");
             try
             {
+                // 强制 Emscripten 使用 UTF-8 读写临时 JS，避免中文 Windows 默认 GBK 解码失败。
+                Environment.SetEnvironmentVariable("PYTHONUTF8", "1");
                 WXConvertCore.WXExportError exportResult = WXConvertCore.DoExport(true);
                 if (exportResult != WXConvertCore.WXExportError.SUCCEED)
                 {
@@ -78,6 +81,7 @@ namespace Game.Editor
             }
             finally
             {
+                Environment.SetEnvironmentVariable("PYTHONUTF8", previousPythonUtf8);
                 // 清空本机绝对路径，避免污染受 Git 跟踪的 MiniGameConfig.asset。
                 config.ProjectConf.DST = string.Empty;
                 EditorUtility.SetDirty(config);
