@@ -12,7 +12,7 @@ namespace Game.WaterSortPuzzle
     internal sealed class WaterSortProgressModel : ModelBase
     {
         private const string FILENAME = "WaterSortProgress.json"; // 本地进度存档文件名。
-        private const int SAVEVERSION = 2; // 当前存档结构版本。
+        private const int SAVEVERSION = 3; // 当前存档结构版本。
 
         private ProgressData m_progress; // 已成功加载或保存的进度快照。
 
@@ -52,7 +52,7 @@ namespace Game.WaterSortPuzzle
             LevelRecord record = Progress.Records[index];
             return WaterSortLevelCatalog.GetSummary(levelID).IsInfinity
                 ? record.BestScore > 0
-                : record.HasCompletion || record.CompletedByGM;
+                : record.HasCompletion || record.CompletedByGM || record.CompletedPreviousLayout;
         }
 
         internal bool IsUnlocked(int levelID)
@@ -215,7 +215,7 @@ namespace Game.WaterSortPuzzle
 
             // 读取时拒绝版本不兼容、字段无效和关卡记录重复的存档。
             if (progress == null || progress.Records == null
-                || (progress.Version != 1 && progress.Version != SAVEVERSION))
+                || (progress.Version < 1 || progress.Version > SAVEVERSION))
                 throw new InvalidDataException("关卡进度存档的结构或版本无效。");
 
             var levelIDs = new HashSet<int>();
@@ -224,7 +224,7 @@ namespace Game.WaterSortPuzzle
                 bool validResult = record.HasCompletion
                     ? record.BestScore == 0 && record.BestMoveCount >= 0 && IsValidTime(record.FastestSeconds)
                     : (record.BestScore > 0 || ((record.CompletedByGM || record.UnlockedByGM
-                            || record.UnlockedBeforeReorder) && record.BestScore == 0))
+                            || record.UnlockedBeforeReorder || record.CompletedPreviousLayout) && record.BestScore == 0))
                         && record.BestMoveCount == 0 && record.FastestSeconds == 0f;
                 if (record.LevelID < 1 || !validResult || !levelIDs.Add(record.LevelID))
                     throw new InvalidDataException($"关卡进度存档包含无效记录，关卡编号 {record.LevelID}。");
@@ -232,6 +232,25 @@ namespace Game.WaterSortPuzzle
 
             if (progress.Version == 1)
                 MigrateLevelOrder(progress);
+            if (progress.Version == 2)
+            {
+                // 已替换的普通谜题保留通关与解锁，旧题步数和用时不能参与新题评星。
+                for (int index = 0; index < progress.Records.Count; index++)
+                {
+                    LevelRecord record = progress.Records[index];
+                    bool replaced = (record.LevelID >= 3 && record.LevelID <= 12)
+                        || (record.LevelID >= 15 && record.LevelID <= 32);
+                    if (!replaced || !record.HasCompletion)
+                        continue;
+
+                    record.HasCompletion = false;
+                    record.CompletedPreviousLayout = true;
+                    record.BestMoveCount = 0;
+                    record.FastestSeconds = 0f;
+                    progress.Records[index] = record;
+                }
+                progress.Version = SAVEVERSION;
+            }
             return progress;
         }
 
@@ -270,7 +289,7 @@ namespace Game.WaterSortPuzzle
                 }
             }
 
-            progress.Version = SAVEVERSION;
+            progress.Version = 2;
         }
 
         private static int MapPreviousLevel(int levelID)
@@ -347,6 +366,9 @@ namespace Game.WaterSortPuzzle
 
             /// <summary>调整关卡顺序之前已开放的原题。</summary>
             public bool UnlockedBeforeReorder;
+
+            /// <summary>通关过旧版布局，可继续解锁后续关卡。</summary>
+            public bool CompletedPreviousLayout;
 
             /// <summary>有限关卡最少步数。</summary>
             public int BestMoveCount;

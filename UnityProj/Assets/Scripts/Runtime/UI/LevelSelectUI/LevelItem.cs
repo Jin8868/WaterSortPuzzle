@@ -1,5 +1,6 @@
 using AlloyFramework.UI;
 using Cysharp.Threading.Tasks;
+using Game.UI;
 using Game.WaterSortPuzzle;
 using UnityEngine;
 using UnityEngine.UI;
@@ -22,7 +23,7 @@ namespace Game
         [SerializeField] private GameObject m_content; // 解锁后显示的文案、记录和装饰。
         [SerializeField] private Text m_title; // 关卡编号或无尽挑战名称。
         [SerializeField] private Text m_status; // 关卡进度或模式标识。
-        [SerializeField] private Text m_playLabel; // 可玩卡片上的操作提示。
+        [SerializeField] private WaterSortStarRow m_starRow; // 历史最好成绩对应的星级。
         [SerializeField] private Text m_primaryLabel; // 普通关步数或无尽最高分标题。
         [SerializeField] private Text m_primaryValue; // 普通关步数或无尽最高分。
         [SerializeField] private GameObject m_timeSection; // 普通关最快用时区域。
@@ -57,7 +58,7 @@ namespace Game
             m_accent.color = level.IsChallenge ? m_challengeAccent : m_standardAccent;
             Color textAccent = level.IsChallenge ? m_challengeStatus : m_standardStatus;
             m_status.color = textAccent;
-            m_playLabel.color = textAccent;
+            m_starRow.Display(level.StarCount);
             m_title.text = level.DisplayName;
             m_status.text = level.StatusText;
             m_primaryLabel.text = level.IsInfinity ? "最高分" : "最少步数 / 最优步数";

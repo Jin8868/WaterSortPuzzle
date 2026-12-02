@@ -21,6 +21,7 @@ namespace Game
             StatusText = unlocked ? GetStatusText(level, completed) : string.Empty;
             PrimaryValue = IsInfinity ? bestScore.ToString() : FormatMoves(bestMoveCount, level.OptimalSteps);
             FastestTime = IsInfinity ? string.Empty : FormatTime(fastestSeconds);
+            StarCount = WaterSortStars.Calculate(level, completed, bestMoveCount);
         }
 
         internal int LevelID { get; }
@@ -28,6 +29,7 @@ namespace Game
         internal string StatusText { get; }
         internal string PrimaryValue { get; }
         internal string FastestTime { get; }
+        internal int? StarCount { get; }
         internal bool IsUnlocked { get; }
         internal bool IsInfinity { get; }
         internal bool IsChallenge { get; }

@@ -25,12 +25,14 @@ namespace Game.UI
         private bool m_navigating; // 是否正在返回选关页。
         private int m_navigationVersion; // 避免旧的跳转完成后影响复用页面。
         private int m_lastReverse = int.MinValue; // 上次显示的撤销次数。
+        private int m_lastHintCount = int.MinValue; // 上次显示的提示次数。
         private int m_lastTimerSecond = -1; // 上次显示的倒计时秒数。
         private RectTransform m_board; // 承载全部瓶子的棋盘节点。
         private float m_boardAnchorY; // 预制体中棋盘区域相对锚点的原始高度。
         private Rect m_boardLayoutBounds; // 相对静止瓶组中心的完整动画范围。
 
         private bool m_saveFailed; // 结算写盘失败时向玩家说明成绩状态。
+        private bool m_rewardIsHint; // 正在播放的视频完成后给予提示。
 
         private static WaterSortProgressModel Progress => ModelManager.Instance.Get<WaterSortProgressModel>();
         private bool CanPlay => m_playing && !m_navigating && m_confirmationRequest == null
@@ -73,17 +75,23 @@ namespace Game.UI
                 return;
 
             m_controller = new WaterSortPuzzleController();
+            InitIdleTip();
+            ObserveDeadEnds();
             m_controller.LevelLoaded += HandleLevelLoaded;
             m_controller.BottleReplaced += HandleBottleReplaced;
             m_controller.Completed += HandleSettlement;
             m_controller.TimedOut += HandleSettlement;
             m_controller.BeginPour += HandleHintPourStarted;
+            m_controller.BeginPour += HandleIdlePourEvent;
             m_controller.FinishPour += HandleHintPourFinished;
+            m_controller.FinishPour += HandleIdlePourEvent;
             m_controller.SyncData += HandleHintUndo;
+            m_controller.SyncData += HandleIdlePourEvent;
             m_controller.Stopped += StopHints;
+            m_controller.Stopped += ResetIdleTip;
             BtnBack.onClick.AddListener(HandleBack);
             BtnReset.onClick.AddListener(HandleReset);
-            BtnRetrun.onClick.AddListener(HandleReverse);
+            BtnReturn.onClick.AddListener(HandleReverse);
             BtnHint.onClick.AddListener(StartHints);
             RefreshButtons();
         }
@@ -112,8 +120,10 @@ namespace Game.UI
 
             // 先终止命令，再回收视图和解除本局的事件订阅。
             CancelReward();
+            StopObservingDeadEnds();
             m_playing = false;
             StopGameplayAudio();
+            ResetIdleTip();
             m_navigationVersion++;
             m_navigating = false;
             InvalidateConfirmation();
@@ -126,12 +136,16 @@ namespace Game.UI
             m_controller.Completed -= HandleSettlement;
             m_controller.TimedOut -= HandleSettlement;
             m_controller.BeginPour -= HandleHintPourStarted;
+            m_controller.BeginPour -= HandleIdlePourEvent;
             m_controller.FinishPour -= HandleHintPourFinished;
+            m_controller.FinishPour -= HandleIdlePourEvent;
             m_controller.SyncData -= HandleHintUndo;
+            m_controller.SyncData -= HandleIdlePourEvent;
             m_controller.Stopped -= StopHints;
+            m_controller.Stopped -= ResetIdleTip;
             BtnBack.onClick.RemoveListener(HandleBack);
             BtnReset.onClick.RemoveListener(HandleReset);
-            BtnRetrun.onClick.RemoveListener(HandleReverse);
+            BtnReturn.onClick.RemoveListener(HandleReverse);
             BtnHint.onClick.RemoveListener(StartHints);
             m_controller = null;
         }
@@ -149,7 +163,12 @@ namespace Game.UI
                 {
                     m_controller.RewardPending = false;
                     if (result == 1)
-                        m_controller.GrantRewardedReverse();
+                    {
+                        if (m_rewardIsHint)
+                            BeginRewardedHints();
+                        else
+                            m_controller.GrantRewardedReverse();
+                    }
                     RefreshButtons();
                 }
                 return;
@@ -157,6 +176,7 @@ namespace Game.UI
 
             float deltaTime = Time.unscaledDeltaTime;
             m_controller.Tick(deltaTime);
+            TickIdleTip(deltaTime);
             if (!m_controller.IsStopped)
             {
                 int second = Mathf.CeilToInt(m_controller.RemainingTime);
@@ -181,6 +201,7 @@ namespace Game.UI
                 FitBoard();
 
             RefreshPendingHint();
+            CheckPendingDeadEnd();
             // 等所有瓶子更新完倾角和接水动画，再按本帧液面连接水流。
             foreach (BottleCell source in m_liveCells)
             {
@@ -235,6 +256,8 @@ namespace Game.UI
         private void HandleLevelLoaded()
         {
             CancelReward();
+            ResetHintAllowance();
+            ResetIdleTip();
             m_saveFailed = false;
             StartGameplayAudio();
             InvalidateConfirmation();
@@ -263,6 +286,7 @@ namespace Game.UI
             LevelDefinition level = WaterSortLevelCatalog.Get(m_controller.LevelID);
             m_levelLabel = level.DisplayName;
             m_lastReverse = int.MinValue;
+            m_lastHintCount = int.MinValue;
             RefreshLevelInfo();
             RefreshButtons();
         }
@@ -318,13 +342,31 @@ namespace Game.UI
             bool canPlay = CanPlay;
             BtnBack.interactable = canPlay || CanLeaveWithoutResult;
             BtnReset.interactable = canPlay;
-            BtnRetrun.interactable = canPlay && (m_controller.CanReverse || CanOfferReward);
+            BtnReturn.interactable = canPlay && (m_controller.CanReverse || CanOfferReward);
             BtnHint.interactable = CanStartHints;
+            bool showHintAd = ShouldShowHintAd;
+            if (GoHintad != null && GoHintad.activeSelf != showHintAd)
+                GoHintad.SetActive(showHintAd);
+            int hintCount = DisplayHintRemaining;
+            bool showHintTimes = hintCount != 0;
+            if (GoHinttimes != null && GoHinttimes.activeSelf != showHintTimes)
+                GoHinttimes.SetActive(showHintTimes);
+            if (m_lastHintCount != hintCount)
+            {
+                m_lastHintCount = hintCount;
+                if (TxtHinttimes != null)
+                    TxtHinttimes.text = hintCount < 0 ? "∞" : hintCount.ToString();
+            }
+            bool showUndoAd = m_playing && CanOfferReward;
+            if (GoRetrunad != null && GoRetrunad.activeSelf != showUndoAd)
+                GoRetrunad.SetActive(showUndoAd);
+            bool showReverseTimes = m_playing && m_controller.ReverseRemaining != 0;
+            if (GoReturntimes != null && GoReturntimes.activeSelf != showReverseTimes)
+                GoReturntimes.SetActive(showReverseTimes);
             if (m_lastReverse != m_controller.ReverseRemaining)
             {
                 m_lastReverse = m_controller.ReverseRemaining;
-                TxtTiems.text = m_lastReverse == 0 && WaterSortWeChatAds.RewardAvailable
-                    ? "视频+1" : m_lastReverse < 0 ? "∞" : m_lastReverse.ToString();
+                TxtReturntimes.text = m_lastReverse < 0 ? "∞" : m_lastReverse.ToString();
             }
         }
 
@@ -366,7 +408,7 @@ namespace Game.UI
 
             if (CanOfferReward)
             {
-                OpenConfirmationAsync("增加撤销次数", "完整观看一段视频，本局增加一次撤销机会。", BeginReward).Forget();
+                BeginUndoReward();
                 return;
             }
 
@@ -375,12 +417,31 @@ namespace Game.UI
             RefreshButtons();
         }
 
-        private bool CanOfferReward => WaterSortWeChatAds.RewardAvailable && m_controller.CanEarnReverse;
+        private bool CanOfferReward => WaterSortWeChatAds.UndoRewardAvailable && m_controller.CanEarnReverse;
 
-        private void BeginReward()
+        private void BeginUndoReward()
         {
             if (CanPlay && CanOfferReward)
-                m_controller.RewardPending = WaterSortWeChatAds.BeginReward();
+            {
+                m_rewardIsHint = false;
+                m_controller.RewardPending = WaterSortWeChatAds.BeginUndoReward();
+            }
+            RefreshButtons();
+        }
+
+        private void BeginHintReward()
+        {
+            if (CanPlay && WaterSortWeChatAds.HintRewardAvailable)
+                PlayHintReward();
+        }
+
+        private void PlayHintReward()
+        {
+            if (!CanPlay)
+                return;
+
+            m_rewardIsHint = true;
+            m_controller.RewardPending = WaterSortWeChatAds.BeginHintReward();
             RefreshButtons();
         }
 
@@ -511,11 +572,10 @@ namespace Game.UI
                 Debug.LogException(exception);
             }
 
-            WaterSortWeChatAds.RecordSettlement();
             ShowResultAsync().Forget();
         }
 
-        private async UniTask ReturnToSelectionAsync(bool fromResult = false)
+        private async UniTask ReturnToSelectionAsync()
         {
             // 选关页加载期间阻止重复操作，失败后仍可通过返回按钮重试。
             int version = m_navigationVersion;
@@ -523,10 +583,7 @@ namespace Game.UI
             RefreshButtons();
             try
             {
-                bool allowInterstitial = fromResult && m_controller.LevelID != 1;
                 await WaterSortNavigation.OpenSelectionAsync();
-                if (allowInterstitial)
-                    WaterSortWeChatAds.ShowInterstitial();
             }
             finally
             {

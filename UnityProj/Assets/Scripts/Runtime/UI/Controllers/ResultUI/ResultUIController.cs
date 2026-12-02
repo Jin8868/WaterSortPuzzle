@@ -17,6 +17,7 @@ namespace Game.UI
         {
             View.BtnClose.onClick.AddListener(HandleClose);
             View.BtnNext.onClick.AddListener(HandleNext);
+            View.ReplayButton.onClick.AddListener(HandleReplay);
         }
 
         protected override void OnInitData(ResultUIData data)
@@ -39,6 +40,7 @@ namespace Game.UI
             m_acceptingChoice = false;
             View.BtnClose.onClick.RemoveListener(HandleClose);
             View.BtnNext.onClick.RemoveListener(HandleNext);
+            View.ReplayButton.onClick.RemoveListener(HandleReplay);
         }
 
         private void Display(ResultUIData data)
@@ -52,6 +54,7 @@ namespace Game.UI
             View.TxtUseTime.text = $"{seconds / 60:00}:{seconds % 60:00}";
             View.TxtBottleNum.text = data.SortedBottleCount.ToString();
             View.TxtStepNum.text = data.PourStepCount.ToString();
+            View.StarRow.Display(data.StarCount);
             View.BtnNext.gameObject.SetActive(data.HasNextLevel);
             SetChoiceEnabled(true);
         }
@@ -61,6 +64,7 @@ namespace Game.UI
             m_acceptingChoice = enabled;
             View.BtnClose.interactable = enabled;
             View.BtnNext.interactable = enabled;
+            View.ReplayButton.interactable = enabled;
         }
 
         private void HandleClose()
@@ -73,6 +77,12 @@ namespace Game.UI
         {
             if (m_acceptingChoice && State == UIState.Active && Data.HasNextLevel)
                 SubmitAsync(Data.EnterNextLevel).Forget();
+        }
+
+        private void HandleReplay()
+        {
+            if (m_acceptingChoice && State == UIState.Active)
+                SubmitAsync(Data.Replay).Forget();
         }
 
         private async UniTask SubmitAsync(Func<UniTask> action)

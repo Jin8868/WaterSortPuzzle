@@ -5,6 +5,8 @@ namespace Game.WaterSortPuzzle
 {
     public sealed class WaterSortPuzzleController
     {
+        private const int REWARDEDUNDOCOUNT = 3; // 完整观看激励视频后获得的撤销次数。
+
         private readonly List<BottleData> m_bottles = new List<BottleData>(); // 当前关卡的瓶子。
         private readonly List<PourCommand> m_commands = new List<PourCommand>(); // 按开始顺序保存的撤销栈。
         private readonly HashSet<PourCommand> m_activeCommands = new HashSet<PourCommand>(); // 尚未通知结束的命令。
@@ -49,16 +51,16 @@ namespace Game.WaterSortPuzzle
         internal bool CanEarnReverse => !RewardPending && !IsStopped && !m_resetting && ReverseRemaining == 0
             && m_commands.Count > 0 && m_activeCommands.Count == 0;
 
-        internal void GrantRewardedReverse()
-        {
-            if (CanEarnReverse)
-                ReverseRemaining = 1;
-        }
-
         public bool CanReverse => !IsStopped && !m_resetting && ReverseRemaining != 0 && m_commands.Count > 0;
         public bool IsStopped { get; private set; }
         public bool IsCompleted { get; private set; }
         public bool IsTimedOut { get; private set; }
+
+        internal void GrantRewardedReverse()
+        {
+            if (CanEarnReverse)
+                ReverseRemaining += REWARDEDUNDOCOUNT;
+        }
 
         /// <summary>加载配置关卡并使旧命令失效。</summary>
         /// <param name="levelID">关卡配置编号。</param>
@@ -92,7 +94,7 @@ namespace Game.WaterSortPuzzle
             m_timeLimit = level.MaxDurationSeconds;
             float availableTime = (float)Math.Max(0d, m_timeLimit - ElapsedSeconds);
             RemainingTime = IsInfinity ? Math.Min(level.InfinityStartSeconds, availableTime) : availableTime;
-            ReverseRemaining = level.ReverseCount;
+            ReverseRemaining = GetStartingReverseCount(level);
             IsStopped = false;
             IsCompleted = false;
             IsTimedOut = false;
@@ -102,6 +104,11 @@ namespace Game.WaterSortPuzzle
             ScoreChanged?.Invoke();
             TimeChanged?.Invoke();
             CheckCompleted();
+        }
+
+        private static int GetStartingReverseCount(LevelDefinition level)
+        {
+            return level.ReverseCount;
         }
 
         /// <summary>重新加载当前关卡。</summary>

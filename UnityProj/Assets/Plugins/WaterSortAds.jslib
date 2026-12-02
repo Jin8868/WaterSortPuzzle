@@ -1,9 +1,10 @@
 mergeInto(LibraryManager.library, {
     $WaterSortAds: {
         // WeChat traffic ad config: both enabled flag and ad unit ID must be valid.
-        rewarded: { enabled: false, unit: '' },
-        interstitial: { enabled: false, unit: '' },
-        banner: { enabled: false, unit: '' },
+        hint: { enabled: true, unit: 'adunit-a9069d2334cca480' },
+        undo: { enabled: true, unit: 'adunit-54ebd46916739cb4' },
+        interstitial: { enabled: true, unit: 'adunit-0a26f5644680cd4b' },
+        banner: { enabled: true, unit: 'adunit-bd64ef44c841a3ec' },
         rewardAd: null,
         rewardResult: 0,
         rewardTimer: 0,
@@ -14,7 +15,6 @@ mergeInto(LibraryManager.library, {
         bannerTop: 0,
         bannerInset: 0,
         interstitialAd: null,
-        lastInterstitial: 0,
         selection: false,
         supported: function (slot, method) {
             return slot.enabled && slot.unit && typeof wx !== 'undefined' && typeof wx[method] === 'function';
@@ -112,23 +112,25 @@ mergeInto(LibraryManager.library, {
             if (ad) ad.destroy();
         },
         showInterstitial: function (ad) {
-            if (!WaterSortAds.selection || WaterSortAds.interstitialAd !== ad) return;
+            if (WaterSortAds.interstitialAd !== ad) return;
             return ad.show();
         }
     },
     WaterSortAdCapabilities__deps: ['$WaterSortAds'],
     WaterSortAdCapabilities: function () {
         var ads = WaterSortAds;
-        return (ads.supported(ads.rewarded, 'createRewardedVideoAd') ? 1 : 0)
+        return (ads.supported(ads.hint, 'createRewardedVideoAd') ? 1 : 0)
+            | (ads.supported(ads.undo, 'createRewardedVideoAd') ? 8 : 0)
             | (ads.supported(ads.interstitial, 'createInterstitialAd') ? 2 : 0)
             | (ads.supported(ads.banner, 'createBannerAd') ? 4 : 0);
     },
     WaterSortRewardStart__deps: ['$WaterSortAds'],
-    WaterSortRewardStart: function () {
+    WaterSortRewardStart: function (slot) {
         var ads = WaterSortAds;
-        if (ads.rewardAd || !ads.supported(ads.rewarded, 'createRewardedVideoAd')) return 0;
+        var placement = slot === 0 ? ads.hint : ads.undo;
+        if (ads.rewardAd || !ads.supported(placement, 'createRewardedVideoAd')) return 0;
         try {
-            var ad = wx.createRewardedVideoAd({ adUnitId: ads.rewarded.unit, multiton: true });
+            var ad = wx.createRewardedVideoAd({ adUnitId: placement.unit, multiton: true });
             ads.rewardAd = ad;
             ads.rewardResult = 0;
             var fail = ads.endReward.bind(null, ad, -2);
@@ -153,7 +155,6 @@ mergeInto(LibraryManager.library, {
         ads.selection = !!visible;
         if (!visible) {
             ads.endBanner(ads.bannerAd);
-            ads.endInterstitial(ads.interstitialAd);
             return;
         }
         if (!ads.supported(ads.banner, 'createBannerAd')) return;
@@ -175,16 +176,16 @@ mergeInto(LibraryManager.library, {
     WaterSortInterstitial__deps: ['$WaterSortAds'],
     WaterSortInterstitial: function () {
         var ads = WaterSortAds;
-        if (!ads.selection || ads.interstitialAd || !ads.supported(ads.interstitial, 'createInterstitialAd')
-            || Date.now() - ads.lastInterstitial < 180000) return;
+        if (ads.interstitialAd || !ads.supported(ads.interstitial, 'createInterstitialAd')) return;
         try {
             var ad = wx.createInterstitialAd({ adUnitId: ads.interstitial.unit });
             ads.interstitialAd = ad;
-            ads.lastInterstitial = Date.now();
             var finish = ads.endInterstitial.bind(null, ad);
             ad.onError(finish);
             ad.onClose(finish);
             ad.load().then(ads.showInterstitial.bind(null, ad)).catch(finish);
         } catch (error) { ads.endInterstitial(ads.interstitialAd); }
-    }
+    },
+    WaterSortInterstitialCancel__deps: ['$WaterSortAds'],
+    WaterSortInterstitialCancel: function () { WaterSortAds.endInterstitial(WaterSortAds.interstitialAd); }
 });

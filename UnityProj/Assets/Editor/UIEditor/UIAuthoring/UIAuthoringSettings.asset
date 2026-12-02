@@ -75,7 +75,7 @@ MonoBehaviour:
     m_pauseCovered: 0
   - m_prefabGuid: 542e924caca847a3b70d6c9b245f53fa
     m_uiName: SettingsUI
-    m_dataTypeName:
+    m_dataTypeName: 
     m_scriptNamespace: Game.UI
     m_viewFolder: Assets/Scripts/Runtime/UI/Views/SettingsUI
     m_controllerFolder: Assets/Scripts/Runtime/UI/Controllers/SettingsUI
@@ -84,6 +84,21 @@ MonoBehaviour:
     m_layout: 1
     m_background: 0
     m_input: 1
+    m_cache: 0
+    m_openMode: 0
+    m_navigation: 0
+    m_pauseCovered: 0
+  - m_prefabGuid: cf68d5f9c05944a5b0e25395da193bda
+    m_uiName: TipsUI
+    m_dataTypeName: TipsUIData
+    m_scriptNamespace: Game.UI
+    m_viewFolder: Assets/Scripts/Runtime/UI/Views/TipsUI
+    m_controllerFolder: Assets/Scripts/Runtime/UI/Controllers/TipsUI
+    m_hasGenerated: 1
+    m_layer: 500
+    m_layout: 2
+    m_background: 0
+    m_input: 0
     m_cache: 0
     m_openMode: 0
     m_navigation: 0

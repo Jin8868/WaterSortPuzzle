@@ -5,44 +5,62 @@ namespace Game.WaterSortPuzzle
     internal static class WaterSortWeChatAds
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
+        private const int HINTCAPABILITY = 1; // 提示激励视频能力位。
+        private const int INTERSTITIALCAPABILITY = 2; // 插屏能力位。
+        private const int BANNERCAPABILITY = 4; // 横幅能力位。
+        private const int UNDOCAPABILITY = 8; // 撤销激励视频能力位。
+        private const int HINTSLOT = 0; // 网页端桥接使用的提示广告位。
+        private const int UNDOSLOT = 1; // 网页端桥接使用的撤销广告位。
+
         private static readonly int m_capabilities = WaterSortAdCapabilities(); // 当前账号配置且平台支持的广告类型。
-        private static int m_settlements; // 本次启动已结算的局数，首局不展示插屏。
-        internal static void RecordSettlement() => m_settlements++;
 
         [DllImport("__Internal")] private static extern int WaterSortAdCapabilities();
-        [DllImport("__Internal")] private static extern int WaterSortRewardStart();
+        [DllImport("__Internal")] private static extern int WaterSortRewardStart(int slot);
         [DllImport("__Internal")] private static extern int WaterSortRewardResult();
         [DllImport("__Internal")] private static extern void WaterSortRewardCancel();
         [DllImport("__Internal")] private static extern void WaterSortAdSelection(int visible);
         [DllImport("__Internal")] private static extern float WaterSortBannerInset(float reservedInset);
         [DllImport("__Internal")] private static extern void WaterSortInterstitial();
+        [DllImport("__Internal")] private static extern void WaterSortInterstitialCancel();
 
-        internal static bool RewardAvailable => (m_capabilities & 1) != 0;
-        internal static bool SelectionEnabled => (m_capabilities & 6) != 0;
+        internal static bool HintRewardAvailable => (m_capabilities & HINTCAPABILITY) != 0;
+        internal static bool UndoRewardAvailable => (m_capabilities & UNDOCAPABILITY) != 0;
+        internal static bool SelectionEnabled => (m_capabilities & BANNERCAPABILITY) != 0;
         internal static float FitBanner(float reservedInset) =>
-            (m_capabilities & 4) != 0 ? WaterSortBannerInset(reservedInset) : 0f;
-        internal static bool BeginReward() => RewardAvailable && WaterSortRewardStart() != 0;
+            SelectionEnabled ? WaterSortBannerInset(reservedInset) : 0f;
+        internal static bool BeginHintReward() => HintRewardAvailable && WaterSortRewardStart(HINTSLOT) != 0;
+        internal static bool BeginUndoReward() => UndoRewardAvailable && WaterSortRewardStart(UNDOSLOT) != 0;
         internal static int RewardResult => WaterSortRewardResult();
         internal static void CancelReward() => WaterSortRewardCancel();
         internal static void SetSelection(bool visible)
         {
-            if (SelectionEnabled) WaterSortAdSelection(visible ? 1 : 0);
+            if (SelectionEnabled)
+                WaterSortAdSelection(visible ? 1 : 0);
         }
 
         internal static void ShowInterstitial()
         {
-            if ((m_capabilities & 2) != 0 && m_settlements > 1) WaterSortInterstitial();
+            if ((m_capabilities & INTERSTITIALCAPABILITY) != 0)
+                WaterSortInterstitial();
+        }
+
+        internal static void CancelInterstitial()
+        {
+            if ((m_capabilities & INTERSTITIALCAPABILITY) != 0)
+                WaterSortInterstitialCancel();
         }
 #else
-        internal static bool RewardAvailable => false;
+        internal static bool HintRewardAvailable => false;
+        internal static bool UndoRewardAvailable => false;
         internal static bool SelectionEnabled => false;
         internal static float FitBanner(float reservedInset) => 0f;
-        internal static bool BeginReward() => false;
+        internal static bool BeginHintReward() => false;
+        internal static bool BeginUndoReward() => false;
         internal static int RewardResult => -1;
         internal static void CancelReward() { }
         internal static void SetSelection(bool visible) { }
         internal static void ShowInterstitial() { }
-        internal static void RecordSettlement() { }
+        internal static void CancelInterstitial() { }
 #endif
     }
 }

@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if UNITY_5_3_OR_NEWER
 using System.Diagnostics;
 using Cysharp.Threading.Tasks;
 #endif
@@ -68,11 +68,12 @@ namespace Game.WaterSortPuzzle
             return solution ?? search.SearchByDepth(initial, nextBound);
         }
 
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if UNITY_5_3_OR_NEWER
         internal static async UniTask<WaterSortSolution> SolveHintAsync(
-            IReadOnlyList<BottleData> bottles, int timeoutMilliseconds, CancellationToken cancellationToken)
+            IReadOnlyList<BottleData> bottles, int timeoutMilliseconds, CancellationToken cancellationToken,
+            int frameMilliseconds = 3)
         {
-            const int FRAMEMILLISECONDS = 3;
+
             var timer = Stopwatch.StartNew();
             Search search = PrepareSearch(bottles, cancellationToken, out _);
             if (search == null)
@@ -87,7 +88,7 @@ namespace Game.WaterSortPuzzle
                 if (elapsed >= timeoutMilliseconds)
                     throw new TimeoutException();
 
-                if (elapsed - sliceStart >= FRAMEMILLISECONDS)
+                if (elapsed - sliceStart >= frameMilliseconds)
                 {
                     await UniTask.NextFrame(cancellationToken: cancellationToken);
                     sliceStart = timer.ElapsedMilliseconds;

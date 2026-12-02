@@ -1,0 +1,21 @@
+{
+  "ID": 58,
+  "Name": "49",
+  "PrerequisiteID": 57,
+  "ReverseCount": 1,
+  "HintSteps": 0,
+  "MaxDurationSeconds": 300,
+  "ReverseColor": false,
+  "IsInfinity": false,
+  "OptimalSteps": 25,
+  "Bottles": [
+    { "Colors": [5,6,1,5], "InvisibleCount": 0 },
+    { "Colors": [7,2,3,2], "InvisibleCount": 0 },
+    { "Colors": [5,7,3,2], "InvisibleCount": 0 },
+    { "Colors": [4,6,7,3], "InvisibleCount": 0 },
+    { "Colors": [6,3,7,6], "InvisibleCount": 0 },
+    { "Colors": [4,1,4,2], "InvisibleCount": 0 },
+    { "Colors": [1,5,1,4], "InvisibleCount": 0 },
+    { "Colors": [], "InvisibleCount": 0 }
+  ]
+}

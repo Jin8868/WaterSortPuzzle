@@ -17,7 +17,7 @@ namespace Game.UI
 
         private static Dictionary<string, UIDefinition> CreateDefinitions()
         {
-            var definitions = new Dictionary<string, UIDefinition>(5);
+            var definitions = new Dictionary<string, UIDefinition>(6);
             AddDefinitions0(definitions);
             return definitions;
         }
@@ -93,6 +93,21 @@ namespace Game.UI
                     .Layout(UILayoutMode.Window)
                     .Background(UIBackgroundMode.None)
                     .Input(UIInputMode.Block)
+                    .Cache(UICacheMode.DestroyOnClose)
+                    .OpenMode(UIOpenMode.SingleRefresh)
+                    .Navigation(UINavigationMode.None)
+                    .PauseCovered(false)
+                    .Build());
+
+            // 注册 TipsUI 的静态界面定义。
+            definitions.Add(
+                "TipsUI",
+                new UIDefinitionBuilder<TipsUIView, TipsUIController, TipsUIData>("TipsUI")
+                    .Location("Prefabs/UI/TipsUI/TipsUI")
+                    .Layer(UILayer.TOAST)
+                    .Layout(UILayoutMode.Overlay)
+                    .Background(UIBackgroundMode.None)
+                    .Input(UIInputMode.PassThrough)
                     .Cache(UICacheMode.DestroyOnClose)
                     .OpenMode(UIOpenMode.SingleRefresh)
                     .Navigation(UINavigationMode.None)

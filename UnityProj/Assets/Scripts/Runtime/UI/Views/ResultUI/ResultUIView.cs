@@ -1,9 +1,14 @@
 using AlloyFramework.UI;
+using UnityEngine;
+using UnityEngine.UI;
 
 namespace Game.UI
 {
     public sealed partial class ResultUIView : UIView
     {
+        [SerializeField] private Button m_replayButton; // 从初始棋盘重玩当前关卡。
+        [SerializeField] private WaterSortStarRow m_starRow; // 当前一局的结算星级。
+
         // <alloy-generated-bindings>
         // 此区块由 AlloyFramework UI 生成器维护，请勿手动修改。
         [UnityEngine.SerializeField, AlloyFramework.UI.UIBindingReference]
@@ -43,5 +48,8 @@ namespace Game.UI
         {
         }
         // </alloy-generated-animation-keys>
+
+        internal Button ReplayButton => m_replayButton;
+        internal WaterSortStarRow StarRow => m_starRow;
     }
 }

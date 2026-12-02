@@ -36,5 +36,11 @@ namespace Game.UI
         /// </summary>
         public static UIDefinition<SettingsUIView, SettingsUIController> SettingsUI =>
             (UIDefinition<SettingsUIView, SettingsUIController>)m_definitions["SettingsUI"];
+
+        /// <summary>
+        /// TipsUI 的静态界面定义。
+        /// </summary>
+        public static UIDefinition<TipsUIView, TipsUIController, TipsUIData> TipsUI =>
+            (UIDefinition<TipsUIView, TipsUIController, TipsUIData>)m_definitions["TipsUI"];
     }
 }

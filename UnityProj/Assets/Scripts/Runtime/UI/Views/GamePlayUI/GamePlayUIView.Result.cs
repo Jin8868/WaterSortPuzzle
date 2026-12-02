@@ -36,6 +36,8 @@ namespace Game.UI
                 await previousClose.AttachExternalCancellation(loading.Token);
                 loading.Token.ThrowIfCancellationRequested();
                 request.Handle = await UIManager.Instance.OpenAsync(GameUI.ResultUI, request.Data, loading.Token);
+                if (ReferenceEquals(m_resultRequest, request) && request.Handle?.IsValid == true)
+                    WaterSortWeChatAds.ShowInterstitial();
             }
             catch (OperationCanceledException) when (loading.IsCancellationRequested)
             {
@@ -79,6 +81,7 @@ namespace Game.UI
 
             // 立即撤销按钮操作，等在途打开退出后只关闭属于这次请求的界面。
             m_resultRequest = null;
+            WaterSortWeChatAds.CancelInterstitial();
             UniTask previousClose = WaitForResultCloseAsync();
             var closing = new UniTaskCompletionSource();
             m_resultClosing = closing;
@@ -113,20 +116,27 @@ namespace Game.UI
         {
             private readonly GamePlayUIView m_owner; // 发起结算的玩法页。
             private readonly int m_nextLevelID; // 普通关成功通关后可进入的后续关卡。
+            private readonly int m_currentLevelID; // 此份结算对应的关卡编号。
 
             internal ResultRequest(GamePlayUIView owner, int nextLevelID, CancellationTokenSource loading)
             {
                 m_owner = owner;
                 m_nextLevelID = nextLevelID;
+                m_currentLevelID = owner.m_controller.LevelID;
                 Loading = loading;
+                LevelSummary level = WaterSortLevelCatalog.GetSummary(m_currentLevelID);
+                int? stars = WaterSortStars.Calculate(level, owner.m_controller.IsCompleted,
+                    owner.m_controller.PourStepCount);
                 Data = new ResultUIData(
                     owner.GetResultTitle(),
                     (int)owner.m_controller.ElapsedSeconds,
                     owner.m_controller.SortedBottleCount,
                     owner.m_controller.PourStepCount,
+                    stars,
                     nextLevelID > 0,
                     ReturnToSelectionAsync,
-                    EnterNextLevelAsync);
+                    EnterNextLevelAsync,
+                    ReplayAsync);
             }
 
             internal ResultUIData Data { get; }
@@ -139,7 +149,16 @@ namespace Game.UI
 
             private UniTask ReturnToSelectionAsync()
             {
-                return CanSubmit ? m_owner.ReturnToSelectionAsync(true) : UniTask.CompletedTask;
+                return CanSubmit ? m_owner.ReturnToSelectionAsync() : UniTask.CompletedTask;
+            }
+
+            private UniTask ReplayAsync()
+            {
+                // 重新加载同一关，开始独立的一局并重置计时与步数。
+                if (CanSubmit)
+                    m_owner.StartLevel(m_currentLevelID);
+
+                return UniTask.CompletedTask;
             }
 
             private async UniTask EnterNextLevelAsync()
