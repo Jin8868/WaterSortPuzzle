@@ -3,7 +3,7 @@
   "Name": "06",
   "PrerequisiteID": 5,
   "ReverseCount": 1,
-  "HintSteps": 0,
+  "HintSteps": 1,
   "MaxDurationSeconds": 300,
   "ReverseColor": false,
   "IsInfinity": false,

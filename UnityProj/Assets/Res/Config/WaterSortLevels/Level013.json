@@ -4,7 +4,7 @@
     "PrerequisiteID": 12,
     "ReverseCount": 1,
     "MaxDurationSeconds": 300,
-    "HintSteps": 0,
+    "HintSteps": 1,
     "ReverseColor": true,
     "ChallengeMode": true,
     "IsInfinity": false,

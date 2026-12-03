@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using AlloyFramework;
+using UnityEngine;
 
 namespace Game.WaterSortPuzzle
 {
@@ -48,10 +50,12 @@ namespace Game.WaterSortPuzzle
         public float RemainingTime { get; private set; }
         public int ReverseRemaining { get; private set; }
         internal bool RewardPending { get; set; }
-        internal bool CanEarnReverse => !RewardPending && !IsStopped && !m_resetting && ReverseRemaining == 0
-            && m_commands.Count > 0 && m_activeCommands.Count == 0;
+        internal bool InterstitialPending { get; set; }
+        internal bool CanEarnReverse => !RewardPending && !InterstitialPending && !IsStopped && !m_resetting
+            && ReverseRemaining == 0 && m_commands.Count > 0 && m_activeCommands.Count == 0;
 
-        public bool CanReverse => !IsStopped && !m_resetting && ReverseRemaining != 0 && m_commands.Count > 0;
+        public bool CanReverse => !InterstitialPending && !IsStopped && !m_resetting
+            && ReverseRemaining != 0 && m_commands.Count > 0;
         public bool IsStopped { get; private set; }
         public bool IsCompleted { get; private set; }
         public bool IsTimedOut { get; private set; }
@@ -59,7 +63,7 @@ namespace Game.WaterSortPuzzle
         internal void GrantRewardedReverse()
         {
             if (CanEarnReverse)
-                ReverseRemaining += REWARDEDUNDOCOUNT;
+                SetReverseRemaining(ReverseRemaining + REWARDEDUNDOCOUNT);
         }
 
         /// <summary>加载配置关卡并使旧命令失效。</summary>
@@ -94,7 +98,7 @@ namespace Game.WaterSortPuzzle
             m_timeLimit = level.MaxDurationSeconds;
             float availableTime = (float)Math.Max(0d, m_timeLimit - ElapsedSeconds);
             RemainingTime = IsInfinity ? Math.Min(level.InfinityStartSeconds, availableTime) : availableTime;
-            ReverseRemaining = GetStartingReverseCount(level);
+            ReverseRemaining = ModelManager.Instance.Get<WaterSortProgressModel>().GetReverseRemaining(level);
             IsStopped = false;
             IsCompleted = false;
             IsTimedOut = false;
@@ -106,9 +110,18 @@ namespace Game.WaterSortPuzzle
             CheckCompleted();
         }
 
-        private static int GetStartingReverseCount(LevelDefinition level)
+        private void SetReverseRemaining(int remaining)
         {
-            return level.ReverseCount;
+            // 本次悔棋或广告奖励已生效，写盘异常不能阻断后续的棋盘刷新。
+            ReverseRemaining = remaining;
+            try
+            {
+                ModelManager.Instance.Get<WaterSortProgressModel>().SaveReverseRemaining(LevelID, remaining);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+            }
         }
 
         /// <summary>重新加载当前关卡。</summary>
@@ -126,7 +139,8 @@ namespace Game.WaterSortPuzzle
         /// <returns>输入被处理时返回真。</returns>
         public bool TrySelect(BottleData bottle)
         {
-            if (RewardPending || IsStopped || m_resetting || bottle == null || !m_bottles.Contains(bottle))
+            if (RewardPending || InterstitialPending || IsStopped || m_resetting
+                || bottle == null || !m_bottles.Contains(bottle))
                 return false;
             if (bottle == m_selectedBottle || bottle.IsFinish())
             {
@@ -145,7 +159,8 @@ namespace Game.WaterSortPuzzle
         /// <returns>命令创建成功时返回真。</returns>
         public bool TryPour(BottleData source, BottleData target)
         {
-            if (RewardPending || IsStopped || m_resetting || source == null || target == null || source == target
+            if (RewardPending || InterstitialPending || IsStopped || m_resetting
+                || source == null || target == null || source == target
                 || !m_bottles.Contains(source) || !m_bottles.Contains(target) || !CanSource(source)
                 || target.IsFull() || HasOutgoing(target)
                 || (target.State != EBottleState.Idle && target.State != EBottleState.BeingPour)
@@ -267,7 +282,7 @@ namespace Game.WaterSortPuzzle
                 RemainingTime = Math.Max(0f, RemainingTime - command.AwardTime);
             }
             if (ReverseRemaining > 0)
-                ReverseRemaining--;
+                SetReverseRemaining(ReverseRemaining - 1);
             InterruptPour?.Invoke(command);
             SyncData?.Invoke(command);
             ScoreChanged?.Invoke();

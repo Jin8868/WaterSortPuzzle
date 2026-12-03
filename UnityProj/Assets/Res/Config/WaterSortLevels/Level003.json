@@ -3,16 +3,17 @@
   "Name": "03",
   "PrerequisiteID": 2,
   "ReverseCount": 3,
-  "HintSteps": 3,
+  "HintSteps": 1,
   "MaxDurationSeconds": 300,
   "ReverseColor": false,
   "IsInfinity": false,
-  "OptimalSteps": 15,
+  "OptimalSteps": 17,
   "Bottles": [
-    { "Colors": [2,4,2,4], "InvisibleCount": 0 },
-    { "Colors": [1,4,3,1], "InvisibleCount": 0 },
-    { "Colors": [2,1,3,1], "InvisibleCount": 0 },
-    { "Colors": [3,4,2,3], "InvisibleCount": 0 },
+    { "Colors": [3,1,5,3], "InvisibleCount": 0 },
+    { "Colors": [2,4,2,1], "InvisibleCount": 0 },
+    { "Colors": [2,3,1,3], "InvisibleCount": 0 },
+    { "Colors": [2,5,4,4], "InvisibleCount": 0 },
+    { "Colors": [5,4,5,1], "InvisibleCount": 0 },
     { "Colors": [], "InvisibleCount": 0 }
   ]
 }

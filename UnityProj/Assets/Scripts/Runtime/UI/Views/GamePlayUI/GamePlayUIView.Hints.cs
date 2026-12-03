@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Game.WaterSortPuzzle;
+using UnityEngine;
 using UnityEngine.UI;
 
 namespace Game.UI
@@ -15,8 +16,7 @@ namespace Game.UI
         private WaterSortSolution m_hintPlan; // 对应当前瓶子顺序的最短路径。
         private int m_hintIndex; // 路径中下一次尚未完成的倒水。
         private int m_hintRemaining; // 本轮剩余提示步数，-1 表示持续引导至通关。
-        private int m_hintAllowance; // 本局剩余可用提示步数，来自关卡 JSON 配置或激励视频奖励。
-        private bool m_hintRewardRequested; // 当前请求必须先找到可用路线才能展示激励视频。
+        private int m_hintAllowance; // 本关剩余免费开启次数，与本轮的指引步数独立。
         private int m_hintsUsed; // 本轮已完成的提示步数，重新求解时保留。
         private bool m_hintPending; // 等待瓶子归位后更新提示。
         private PourCommand m_guidedPour; // 按实际显示的指引发起、尚未提交的倒水。
@@ -24,11 +24,11 @@ namespace Game.UI
         private string m_hintFeedback; // 当前局面的搜索失败说明。
         private Text m_hintLabel; // 现有提示按钮的文字节点。
 
-        private int HintSteps => WaterSortLevelCatalog.Get(m_controller.LevelID).HintSteps;
         private int DisplayHintRemaining =>
             m_playing && m_controller.LevelID > 0 && !m_controller.IsInfinity ? m_hintAllowance : 0;
         private bool ShouldShowHintAd => m_playing && m_controller.LevelID > 0
-            && !m_controller.IsInfinity && WaterSortWeChatAds.HintRewardAvailable && m_hintAllowance == 0;
+            && !m_controller.IsInfinity && m_hintRemaining == 0 && !m_hintPending
+            && WaterSortWeChatAds.HintRewardAvailable && m_hintAllowance == 0;
         private bool CanStartHints =>
             CanPlay && m_controller.LevelID > 0 && !m_controller.IsInfinity
             && m_hintRemaining == 0 && !m_hintPending && m_hintSearch == null
@@ -49,20 +49,19 @@ namespace Game.UI
                 return;
             }
 
+            // 点用即扣除一次。重置或离开关卡会结束本轮指引。
+            SetHintAllowance(m_hintAllowance - 1);
             if (m_knownDeadEnd)
             {
-                ConsumeHintForUnsolvable();
+                ShowUnsolvableHint();
                 return;
             }
 
-            m_hintRewardRequested = false;
-            BeginHintSearch(m_hintAllowance);
+            BeginHintSearch(WaterSortLevelCatalog.Get(m_controller.LevelID).HintSteps);
         }
 
-        private void ConsumeHintForUnsolvable()
+        private void ShowUnsolvableHint()
         {
-            if (m_hintAllowance > 0)
-                m_hintAllowance--;
             m_hintFeedback = "无解，请撤销或重置";
             WaterSortTips.ShowUnsolvable();
             RefreshLevelInfo();
@@ -71,15 +70,29 @@ namespace Game.UI
 
         private void ResetHintAllowance()
         {
-            // 直接读取关卡 JSON 配置的免费提示次数，无尽模式不支持提示。
-            m_hintAllowance = m_controller.IsInfinity ? 0 : HintSteps;
+            // 重置或重新进入时沿用本关额度，无尽模式始终不支持提示。
+            LevelDefinition level = WaterSortLevelCatalog.Get(m_controller.LevelID);
+            m_hintAllowance = level.IsInfinity || level.HintSteps == 0 ? 0 : Progress.GetHintRemaining(level);
         }
 
         private void BeginRewardedHints()
         {
-            // 视频成功先记下额度，即使当前路线失效，也能留待下一次请求使用。
-            m_hintAllowance = REWARDHINTSTEPS;
-            BeginHintSearch(m_hintAllowance);
+            // 完整观看开启一次本局的五步指引。
+            BeginHintSearch(REWARDHINTSTEPS);
+        }
+
+        private void SetHintAllowance(int remaining)
+        {
+            // 先提交本次消耗或奖励，写盘异常时仍保留当前额度和提示流程。
+            m_hintAllowance = remaining;
+            try
+            {
+                Progress.SaveHintRemaining(m_controller.LevelID, remaining);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+            }
         }
 
         private void BeginHintSearch(int steps)
@@ -111,7 +124,6 @@ namespace Game.UI
         private void StopHints()
         {
             m_hintRemaining = 0;
-            m_hintRewardRequested = false;
             m_hintPending = false;
             m_hintPlan = null;
             m_hintIndex = 0;
@@ -132,7 +144,7 @@ namespace Game.UI
 
         private void HandleHintPourStarted(PourCommand command)
         {
-            if (m_hintRemaining == 0 && !m_hintRewardRequested)
+            if (m_hintRemaining == 0)
             {
                 m_hintPlan = null;
                 ClearHintFeedback();
@@ -165,8 +177,6 @@ namespace Game.UI
             m_guidedPour = null;
             if (m_hintRemaining > 0)
                 m_hintRemaining--;
-            if (m_hintAllowance > 0)
-                m_hintAllowance--;
             m_hintsUsed++;
             m_hintIndex++;
             if (m_hintPlan != null && m_hintIndex == m_hintPlan.Steps.Count)
@@ -182,7 +192,7 @@ namespace Game.UI
 
         private void HandleHintUndo(PourCommand command)
         {
-            if (m_hintRemaining == 0 && !m_hintRewardRequested)
+            if (m_hintRemaining == 0)
             {
                 m_hintPlan = null;
                 ClearHintFeedback();
@@ -225,23 +235,13 @@ namespace Game.UI
             if (m_knownDeadEnd)
             {
                 StopHints();
-                ConsumeHintForUnsolvable();
+                ShowUnsolvableHint();
                 return;
             }
 
             if (m_hintPlan == null)
             {
                 SearchHintsAsync(bottles).Forget();
-                return;
-            }
-
-            if (m_hintRewardRequested)
-            {
-                // 已验证当前局面还有可执行的解，再消耗广告机会。
-                m_hintRewardRequested = false;
-                UpdateHintLabel("提示");
-                BeginHintReward();
-                RefreshButtons();
                 return;
             }
 
@@ -301,7 +301,7 @@ namespace Game.UI
                         if (plan.MinimumSteps < 0)
                         {
                             m_knownDeadEnd = true;
-                            ConsumeHintForUnsolvable();
+                            ShowUnsolvableHint();
                         }
                     }
                     else

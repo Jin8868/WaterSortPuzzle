@@ -9,10 +9,10 @@ using UnityEngine;
 namespace Game.WaterSortPuzzle
 {
     /// <summary>管理有限关卡成绩、无尽最高分与本地进度存档。</summary>
-    internal sealed class WaterSortProgressModel : ModelBase
+    internal sealed partial class WaterSortProgressModel : ModelBase
     {
         private const string FILENAME = "WaterSortProgress.json"; // 本地进度存档文件名。
-        private const int SAVEVERSION = 3; // 当前存档结构版本。
+        private const int SAVEVERSION = 6; // 第六版将第三关旧布局的成绩转为历史通关。
 
         private ProgressData m_progress; // 已成功加载或保存的进度快照。
 
@@ -61,7 +61,7 @@ namespace Game.WaterSortPuzzle
                 return false;
 
             int prerequisiteID = WaterSortLevelCatalog.GetSummary(levelID).PrerequisiteID;
-            if (prerequisiteID == 0 || IsCompleted(prerequisiteID))
+            if (prerequisiteID == 0 || (IsCompleted(prerequisiteID) && (levelID != 4 || IsCompleted(2))))
                 return true;
 
             int index = FindRecordIndex(levelID);
@@ -103,13 +103,11 @@ namespace Game.WaterSortPuzzle
                 elapsedSeconds = Math.Min(elapsedSeconds, previousRecord.FastestSeconds);
             }
 
-            SaveRecord(index, new LevelRecord
-            {
-                LevelID = levelID,
-                HasCompletion = true,
-                BestMoveCount = moveCount,
-                FastestSeconds = elapsedSeconds
-            });
+            LevelRecord record = index >= 0 ? Progress.Records[index] : new LevelRecord { LevelID = levelID };
+            record.HasCompletion = true;
+            record.BestMoveCount = moveCount;
+            record.FastestSeconds = elapsedSeconds;
+            SaveRecord(index, record);
         }
 
         internal void RecordBestScore(int levelID, int score)
@@ -121,7 +119,47 @@ namespace Game.WaterSortPuzzle
             if (index >= 0 && score <= Progress.Records[index].BestScore)
                 return;
 
-            SaveRecord(index, new LevelRecord { LevelID = levelID, BestScore = score });
+            LevelRecord record = index >= 0 ? Progress.Records[index] : new LevelRecord { LevelID = levelID };
+            record.BestScore = score;
+            SaveRecord(index, record);
+        }
+
+        internal int GetHintRemaining(LevelDefinition level)
+        {
+            int index = FindRecordIndex(level.ID);
+            return index >= 0 && Progress.Records[index].HasHintBalance
+                ? Progress.Records[index].HintRemaining : level.FreeHintCount;
+        }
+
+        internal int GetReverseRemaining(LevelDefinition level)
+        {
+            int index = FindRecordIndex(level.ID);
+            return index >= 0 && Progress.Records[index].HasReverseBalance
+                ? Progress.Records[index].ReverseRemaining : level.ReverseCount;
+        }
+
+        internal void SaveHintRemaining(int levelID, int remaining)
+        {
+            int index = FindRecordIndex(levelID);
+            LevelRecord record = index >= 0 ? Progress.Records[index] : new LevelRecord { LevelID = levelID };
+            int previous = record.HasHintBalance
+                ? record.HintRemaining : WaterSortLevelCatalog.Get(levelID).FreeHintCount;
+            record.HintsUsed += Math.Max(0, previous - remaining);
+            record.HasHintBalance = true;
+            record.HintRemaining = remaining;
+            SaveRecord(index, record, keepBalance: true);
+        }
+
+        internal void SaveReverseRemaining(int levelID, int remaining)
+        {
+            int index = FindRecordIndex(levelID);
+            LevelRecord record = index >= 0 ? Progress.Records[index] : new LevelRecord { LevelID = levelID };
+            int previous = record.HasReverseBalance
+                ? record.ReverseRemaining : WaterSortLevelCatalog.Get(levelID).ReverseCount;
+            record.ReversesUsed += Math.Max(0, previous - remaining);
+            record.HasReverseBalance = true;
+            record.ReverseRemaining = remaining;
+            SaveRecord(index, record, keepBalance: true);
         }
 
         internal void CompleteNormalLevelsThrough(int targetNumber)
@@ -224,9 +262,12 @@ namespace Game.WaterSortPuzzle
                 bool validResult = record.HasCompletion
                     ? record.BestScore == 0 && record.BestMoveCount >= 0 && IsValidTime(record.FastestSeconds)
                     : (record.BestScore > 0 || ((record.CompletedByGM || record.UnlockedByGM
-                            || record.UnlockedBeforeReorder || record.CompletedPreviousLayout) && record.BestScore == 0))
+                            || record.UnlockedBeforeReorder || record.CompletedPreviousLayout
+                            || record.HasHintBalance || record.HasReverseBalance) && record.BestScore == 0))
                         && record.BestMoveCount == 0 && record.FastestSeconds == 0f;
-                if (record.LevelID < 1 || !validResult || !levelIDs.Add(record.LevelID))
+                if (record.LevelID < 1 || !validResult || !levelIDs.Add(record.LevelID)
+                    || record.HintRemaining < -1 || record.ReverseRemaining < -1
+                    || record.HintsUsed < 0 || record.ReversesUsed < 0)
                     throw new InvalidDataException($"关卡进度存档包含无效记录，关卡编号 {record.LevelID}。");
             }
 
@@ -248,6 +289,42 @@ namespace Game.WaterSortPuzzle
                     record.BestMoveCount = 0;
                     record.FastestSeconds = 0f;
                     progress.Records[index] = record;
+                }
+                progress.Version = 3;
+            }
+            if (progress.Version == 3)
+            {
+                MigrateSecondAndThirdLevels(progress);
+                progress.Version = 4;
+            }
+            if (progress.Version == 4)
+            {
+                // 旧版只有使用提示或领取视频提示才会写入余额。已开启的引导不结转剩余步数。
+                for (int index = 0; index < progress.Records.Count; index++)
+                {
+                    LevelRecord record = progress.Records[index];
+                    if (!record.HasHintBalance)
+                        continue;
+                    record.HintRemaining = 0;
+                    record.HintsUsed = 1;
+                    progress.Records[index] = record;
+                }
+                progress.Version = 5;
+            }
+            if (progress.Version == 5)
+            {
+                // 保留第三关通关状态和已用额度，新布局重新记录步数和耗时。
+                for (int index = 0; index < progress.Records.Count; index++)
+                {
+                    LevelRecord record = progress.Records[index];
+                    if (record.LevelID != 3 || !record.HasCompletion)
+                        continue;
+                    record.CompletedPreviousLayout = true;
+                    record.HasCompletion = false;
+                    record.BestMoveCount = 0;
+                    record.FastestSeconds = 0f;
+                    progress.Records[index] = record;
+                    break;
                 }
                 progress.Version = SAVEVERSION;
             }
@@ -316,7 +393,7 @@ namespace Game.WaterSortPuzzle
             return -1;
         }
 
-        private void SaveRecord(int index, LevelRecord record)
+        private void SaveRecord(int index, LevelRecord record, bool keepBalance = false)
         {
             // 在写盘前构建新快照，保存失败时仍以旧存档为准。
             var records = new List<LevelRecord>(Progress.Records);
@@ -329,12 +406,15 @@ namespace Game.WaterSortPuzzle
                 records[index] = record;
             }
 
-            SaveRecords(records);
+            SaveRecords(records, keepBalance);
         }
 
-        private void SaveRecords(List<LevelRecord> records)
+        private void SaveRecords(List<LevelRecord> records, bool keepBalance = false)
         {
             var pendingProgress = new ProgressData { Version = SAVEVERSION, Records = records };
+            // 已提交的倒水与视频奖励无法回滚，写盘失败后仍在当前会话使用最新额度。
+            if (keepBalance)
+                m_progress = pendingProgress;
             WaterSortLocalStorage.WriteText(FILENAME, JsonUtility.ToJson(pendingProgress));
             m_progress = pendingProgress;
         }
@@ -352,6 +432,19 @@ namespace Game.WaterSortPuzzle
         [Serializable]
         private struct LevelRecord
         {
+            /// <summary>本关有独立于关卡初始配置的提示余额。</summary>
+            public bool HasHintBalance;
+            /// <summary>本关剩余免费提示次数。</summary>
+            public int HintRemaining;
+            /// <summary>本关累计开启的免费提示次数。</summary>
+            public int HintsUsed;
+            /// <summary>本关有独立于关卡初始配置的撤回余额。</summary>
+            public bool HasReverseBalance;
+            /// <summary>本关剩余撤回次数。</summary>
+            public int ReverseRemaining;
+            /// <summary>本关累计消耗的有限撤回次数。</summary>
+            public int ReversesUsed;
+
             /// <summary>关卡目录中的唯一编号。</summary>
             public int LevelID;
 

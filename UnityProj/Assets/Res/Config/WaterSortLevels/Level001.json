@@ -4,7 +4,7 @@
     "PrerequisiteID": 0,
     "ReverseCount": 3,
     "MaxDurationSeconds": 60,
-    "HintSteps": 3,
+    "HintSteps": 5,
     "ReverseColor": false,
     "IsInfinity": false,
     "OptimalSteps": 7,

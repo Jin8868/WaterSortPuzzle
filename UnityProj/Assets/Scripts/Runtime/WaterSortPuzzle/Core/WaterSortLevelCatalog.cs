@@ -70,6 +70,8 @@ namespace Game.WaterSortPuzzle
         public int InfinityStartSeconds = (int)WaterSortSettings.DURATION;
         /// <summary>每次提示最多引导的步数，-1 表示全部，0 表示禁用。</summary>
         public int HintSteps = 3;
+        /// <summary>本关免费开启提示的次数，每次按 HintSteps 指引。</summary>
+        public int FreeHintCount = 1;
         /// <summary>按游戏布局顺序排列的初始瓶子。</summary>
         public BottleDefinition[] Bottles;
 
@@ -198,6 +200,7 @@ namespace Game.WaterSortPuzzle
             if (level.ID <= 0 || string.IsNullOrWhiteSpace(level.Name)
                 || level.PrerequisiteID < 0 || level.PrerequisiteID >= level.ID
                 || level.ReverseCount < -1 || level.MaxDurationSeconds <= 0 || level.HintSteps < -1
+                || level.FreeHintCount < 0
                 || level.OptimalSteps < -1 || level.Bottles == null || level.Bottles.Length < 2)
             {
                 throw new InvalidDataException("关卡编号、名称、前置关卡、撤销次数、限时、提示步数或瓶子配置无效。");

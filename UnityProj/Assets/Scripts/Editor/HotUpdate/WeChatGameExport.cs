@@ -24,6 +24,35 @@ namespace Game.Editor
         private const string OUTPUTDIRECTORY = "BuildArtifacts/WeChat"; // 相对于 Unity 项目根目录的导出路径。
         private const string COLLECTORSETTINGPATH = "Assets/Settings/YooAsset/AssetBundleCollectorSetting.asset"; // 收集器配置路径。
         private const string STAMPRELATIVEPATH = "Library/WeChatDefaultPackageStamp.txt"; // 记录上次 WebGL 资源包指纹。
+        private const string SHARESCRIPT = "water-sort-share.js"; // 微信分享配置单独写入生成目录。
+
+        // 好友和朋友圈使用同一组文案，每次触发分享时重新抽取。
+        private const string SHARESCRIPTCONTENT = @"// 由微信出包工具生成，请勿手动编辑。
+const shareTitles = [
+    '本来以为是个休闲小游戏，直到我打开了第二关……',
+    '救命！第二关到底怎么过？我已经卡在这里一小时了，谁来帮我看看！',
+    '第一关是热身，第二关才是真正的分水岭，99% 的人都在这折戟了。',
+    '第一关有多简单，第二关就有多绝望……有人能破局吗？',
+    '别笑，你上了你也得卡在第二关。',
+    '笑啥呢？不信你来试试，第二关绝对让你怀疑人生。',
+    '你别不服，这第二关真不是一般人能过去的，来证明一下？'
+];
+
+function createShareOptions() {
+    return {
+        title: shareTitles[Math.floor(Math.random() * shareTitles.length)],
+        imageUrl: 'images/ShareCard.jpg'
+    };
+}
+
+const shareMenus = ['shareAppMessage'];
+wx.onShareAppMessage(createShareOptions);
+if (typeof wx.onShareTimeline === 'function') {
+    wx.onShareTimeline(createShareOptions);
+    shareMenus.push('shareTimeline');
+}
+wx.showShareMenu({ menus: shareMenus });
+";
 
         [MenuItem("★AlloyFramework★/出包/一键出微信包")]
         private static void BuildWeChatMiniGame()
@@ -94,14 +123,24 @@ namespace Game.Editor
         private static void InstallShareCard(string gameDirectory)
         {
             // 微信菜单直接使用包内图片，在 Unity 场景加载前也可以分享。
-            const string SHARECALLBACK = "wx.onShareAppMessage(() => ({ imageUrl: 'images/ShareCard.jpg' }));";
+            var utf8 = new UTF8Encoding(false);
             string images = Path.Combine(gameDirectory, "images");
             Directory.CreateDirectory(images);
             File.Copy(Path.Combine(Application.dataPath, "Editor/WeChatArt/ShareCard.jpg"),
                 Path.Combine(images, "ShareCard.jpg"), true);
+            File.WriteAllText(Path.Combine(gameDirectory, SHARESCRIPT), SHARESCRIPTCONTENT, utf8);
+
+            // 重复导出时用模块替换旧回调，避免新旧回调同时注册。
+            const string LEGACYSHARECALLBACK = "wx.onShareAppMessage(() => ({ imageUrl: 'images/ShareCard.jpg' }));";
+            string shareImport = $"require('./{SHARESCRIPT}');";
             string entry = Path.Combine(gameDirectory, "game.js");
-            if (!File.ReadAllText(entry).Contains(SHARECALLBACK))
-                File.AppendAllText(entry, "\n" + SHARECALLBACK + "\n", new UTF8Encoding(false));
+            string originalEntry = File.ReadAllText(entry);
+            string updatedEntry = originalEntry.Replace(LEGACYSHARECALLBACK, string.Empty);
+            if (!updatedEntry.Contains(shareImport))
+                updatedEntry += "\n" + shareImport + "\n";
+
+            if (updatedEntry != originalEntry)
+                File.WriteAllText(entry, updatedEntry, utf8);
         }
 
         private static void EnsureDefaultPackageBuilt()

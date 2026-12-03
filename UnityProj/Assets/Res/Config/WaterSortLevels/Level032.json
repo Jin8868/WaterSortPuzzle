@@ -3,7 +3,7 @@
   "Name": "30",
   "PrerequisiteID": 31,
   "ReverseCount": 1,
-  "HintSteps": 0,
+  "HintSteps": 1,
   "MaxDurationSeconds": 300,
   "ReverseColor": false,
   "IsInfinity": false,

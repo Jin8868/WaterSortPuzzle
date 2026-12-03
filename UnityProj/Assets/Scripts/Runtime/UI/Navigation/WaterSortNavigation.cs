@@ -25,9 +25,9 @@ namespace Game.WaterSortPuzzle
             }
         }
 
-        internal static UniTask OpenSelectionAsync()
+        internal static UniTask OpenSelectionAsync(bool showReturnAd = false)
         {
-            return m_lifetime == null ? UniTask.CompletedTask : SwitchAsync(0, m_lifetime.Token);
+            return m_lifetime == null ? UniTask.CompletedTask : SwitchAsync(0, m_lifetime.Token, showReturnAd);
         }
 
         internal static UniTask OpenLevelAsync(int levelID)
@@ -59,7 +59,8 @@ namespace Game.WaterSortPuzzle
 
         private static async UniTask SwitchAsync(
             int levelID,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            bool showReturnAd = false)
         {
             if (m_transition != null || cancellationToken.IsCancellationRequested) return;
             var transition = new UniTaskCompletionSource();
@@ -70,8 +71,17 @@ namespace Game.WaterSortPuzzle
                 UIManager manager = UIManager.Instance;
                 if (levelID == 0)
                 {
+                    bool leavingGameplay = manager.IsOpen(GameUI.GamePlayUI);
                     await manager.OpenAsync(GameUI.LevelSelectUI, cancellationToken);
-                    if (manager.IsOpen(GameUI.GamePlayUI)) await manager.CloseAsync(GameUI.GamePlayUI);
+                    if (leavingGameplay)
+                    {
+                        if (manager.IsOpen(GameUI.GamePlayUI))
+                            await manager.CloseAsync(GameUI.GamePlayUI);
+                        // 来源页完成清理后再发起本次展示，避免结算关闭时取消新的广告。
+                        if (showReturnAd && !cancellationToken.IsCancellationRequested)
+                            WaterSortWeChatAds.ShowInterstitial();
+                        WaterSortWeChatAds.CancelPreparation();
+                    }
                 }
                 else
                 {
@@ -109,6 +119,8 @@ namespace Game.WaterSortPuzzle
                 var transition = m_transition;
                 lifetime.Cancel();
                 if (transition != null) await transition.Task;
+                WaterSortWeChatAds.CancelInterstitial();
+                WaterSortWeChatAds.CancelPreparation();
                 UIManager manager = UIManager.Instance;
                 if (manager == null) return;
                 if (manager.IsOpen(GameUI.GamePlayUI)) await manager.CloseAsync(GameUI.GamePlayUI);

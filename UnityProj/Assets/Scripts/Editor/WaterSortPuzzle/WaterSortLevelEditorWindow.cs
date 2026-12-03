@@ -138,7 +138,8 @@ namespace Game.WaterSortPuzzle.Editor
             m_level.Name = EditorGUILayout.TextField("名称", m_level.Name);
             m_level.PrerequisiteID = EditorGUILayout.IntField("前置关卡编号", m_level.PrerequisiteID);
             m_level.ReverseCount = EditorGUILayout.IntField("撤销次数（-1 不限）", m_level.ReverseCount);
-            m_level.HintSteps = EditorGUILayout.IntField("提示步数（-1 全部，0 禁用）", m_level.HintSteps);
+            m_level.FreeHintCount = EditorGUILayout.IntField("免费提示次数", m_level.FreeHintCount);
+            m_level.HintSteps = EditorGUILayout.IntField("每次免费指引步数（-1 全部，0 禁用）", m_level.HintSteps);
             m_level.MaxDurationSeconds = EditorGUILayout.IntField("限时秒数", m_level.MaxDurationSeconds);
             EditorGUI.BeginChangeCheck();
             m_level.ReverseColor = EditorGUILayout.Toggle("反转颜色", m_level.ReverseColor);

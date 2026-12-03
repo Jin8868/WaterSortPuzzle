@@ -36,7 +36,7 @@ namespace Game.UI
 
         private static WaterSortProgressModel Progress => ModelManager.Instance.Get<WaterSortProgressModel>();
         private bool CanPlay => m_playing && !m_navigating && m_confirmationRequest == null
-            && !m_controller.IsStopped && !m_controller.RewardPending;
+            && !m_controller.IsStopped && !m_controller.RewardPending && !m_controller.InterstitialPending;
 
         internal async UniTask PrepareGameplayAsync(CancellationToken cancellationToken)
         {
@@ -155,6 +155,15 @@ namespace Game.UI
             if (!m_playing)
                 return;
 
+            // 仅在重置插屏期间查询微信状态，关闭的首帧也跳过后台经过的时间。
+            if (m_controller.InterstitialPending)
+            {
+                m_controller.InterstitialPending = WaterSortWeChatAds.IsInterstitialActive;
+                if (!m_controller.InterstitialPending)
+                    RefreshButtons();
+                return;
+            }
+
             // 广告结束回到前台的第一帧也略过计时，避免把后台停留计入本局。
             if (m_controller.RewardPending)
             {
@@ -255,6 +264,9 @@ namespace Game.UI
 
         private void HandleLevelLoaded()
         {
+            WaterSortWeChatAds.CancelInterstitial();
+            m_controller.InterstitialPending = false;
+            WaterSortWeChatAds.PrepareGameplayAds();
             CancelReward();
             ResetHintAllowance();
             ResetIdleTip();
@@ -457,7 +469,18 @@ namespace Game.UI
         private void HandleReset()
         {
             if (CanPlay)
-                OpenConfirmationAsync("重置关卡", "要重新开始当前关卡吗？", m_controller.Reset).Forget();
+                OpenConfirmationAsync("重置关卡", "要重新开始当前关卡吗？", ResetWithInterstitial).Forget();
+        }
+
+        private void ResetWithInterstitial()
+        {
+            m_controller.Reset();
+            if (m_controller.IsStopped)
+                return;
+
+            WaterSortWeChatAds.ShowInterstitial();
+            m_controller.InterstitialPending = WaterSortWeChatAds.IsInterstitialActive;
+            RefreshButtons();
         }
 
         private void HandleBack()
@@ -583,7 +606,7 @@ namespace Game.UI
             RefreshButtons();
             try
             {
-                await WaterSortNavigation.OpenSelectionAsync();
+                await WaterSortNavigation.OpenSelectionAsync(showReturnAd: true);
             }
             finally
             {

@@ -157,7 +157,7 @@ namespace Game.WaterSortPuzzle
             }
 
             var data = new ConfirmUIData("清空本地存档",
-                "将结束当前对局，删除全部通关进度、个人纪录和无尽最高分，返回选关。确定清空吗？",
+                "将结束当前对局，清空通关进度、个人纪录、无尽最高分及各关提示和撤回记录。确定清空吗？",
                 null, DeleteSave);
             await manager.OpenAsync(GameUI.ConfirmUI, data);
         }
