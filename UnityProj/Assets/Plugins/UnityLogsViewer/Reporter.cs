@@ -287,6 +287,8 @@ public class Reporter : MonoBehaviour
     public Vector2 size = new Vector2(32, 32);
     public float maxSize = 20;
     public int numOfCircleToShow = 1;
+    // 是否允许通过画圈手势唤出日志窗口，由业务层按编辑器/GM状态控制。
+    public bool allowGestureToShow;
     static string[] scenes;
     string currentScene;
     string filterText = "";
@@ -1966,8 +1968,8 @@ public class Reporter : MonoBehaviour
 #endif
 
         calculateStartIndex();
-        // 恢复插件原有的鼠标和触摸画圈唤出功能。
-        if (!show && isGestureDone())
+        // 仅在允许手势唤出（编辑器或已启用 GM）时响应画圈手势。
+        if (allowGestureToShow && !show && isGestureDone())
         {
             doShow();
         }

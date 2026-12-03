@@ -55,6 +55,8 @@ namespace Game.UI
             View.TxtBottleNum.text = data.SortedBottleCount.ToString();
             View.TxtStepNum.text = data.PourStepCount.ToString();
             View.StarRow.Display(data.StarCount);
+            if (View.StarGoalList != null)
+                View.StarGoalList.Display(data.StarCount, data.OptimalSteps);
             View.BtnNext.gameObject.SetActive(data.HasNextLevel);
             SetChoiceEnabled(true);
         }

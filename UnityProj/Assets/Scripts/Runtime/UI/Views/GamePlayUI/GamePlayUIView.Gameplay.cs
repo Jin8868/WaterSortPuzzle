@@ -48,22 +48,27 @@ namespace Game.UI
             // 先加载图集，使预制体解包时可绑定瓶身等 Sprite 的图集纹理。
             IAssetHandle<SpriteAtlas> atlasHandle = null;
             IAssetHandle<GameObject> prefabHandle = null;
+            IAssetHandle<GameObject> rewardPopupHandle = null;
             try
             {
                 atlasHandle = await WaterSortPuzzleResources.LoadBottleAtlasAsync(cancellationToken);
                 prefabHandle = await WaterSortPuzzleResources.LoadBottlePrefabAsync(cancellationToken);
+                rewardPopupHandle = await WaterSortPuzzleResources.LoadRewardAdPopupPrefabAsync(cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (m_bottlePrefabHandle != null)
                     return;
 
-                // 页面关闭后可能复用，两个资源句柄都保留至页面销毁。
+                // 页面关闭后可能复用，资源句柄统一保留至页面销毁。
                 m_bottleAtlasHandle = atlasHandle;
                 m_bottlePrefabHandle = prefabHandle;
+                m_rewardAdPopupHandle = rewardPopupHandle;
                 atlasHandle = null;
                 prefabHandle = null;
+                rewardPopupHandle = null;
             }
             finally
             {
+                rewardPopupHandle?.Dispose();
                 prefabHandle?.Dispose();
                 atlasHandle?.Dispose();
             }
@@ -167,9 +172,11 @@ namespace Game.UI
             // 广告结束回到前台的第一帧也略过计时，避免把后台停留计入本局。
             if (m_controller.RewardPending)
             {
+                TickRewardAdLoadingOverlay(Time.unscaledDeltaTime);
                 int result = WaterSortWeChatAds.RewardResult;
                 if (result != 0)
                 {
+                    HideRewardAdLoadingOverlay();
                     m_controller.RewardPending = false;
                     if (result == 1)
                     {
@@ -266,7 +273,6 @@ namespace Game.UI
         {
             WaterSortWeChatAds.CancelInterstitial();
             m_controller.InterstitialPending = false;
-            WaterSortWeChatAds.PrepareGameplayAds();
             CancelReward();
             ResetHintAllowance();
             ResetIdleTip();
@@ -437,6 +443,8 @@ namespace Game.UI
             {
                 m_rewardIsHint = false;
                 m_controller.RewardPending = WaterSortWeChatAds.BeginUndoReward();
+                if (m_controller.RewardPending)
+                    ShowRewardAdLoadingOverlay();
             }
             RefreshButtons();
         }
@@ -454,11 +462,14 @@ namespace Game.UI
 
             m_rewardIsHint = true;
             m_controller.RewardPending = WaterSortWeChatAds.BeginHintReward();
+            if (m_controller.RewardPending)
+                ShowRewardAdLoadingOverlay();
             RefreshButtons();
         }
 
         private void CancelReward()
         {
+            HideRewardAdLoadingOverlay();
             if (!m_controller.RewardPending)
                 return;
 
@@ -624,6 +635,8 @@ namespace Game.UI
             CloseSession();
             m_audioScope?.Dispose();
             m_audioScope = null;
+            m_rewardAdPopupHandle?.Dispose();
+            m_rewardAdPopupHandle = null;
             m_bottlePrefabHandle?.Dispose();
             m_bottlePrefabHandle = null;
             m_bottleAtlasHandle?.Dispose();

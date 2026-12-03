@@ -60,6 +60,7 @@ namespace Game
             }
             m_instance = this;
             m_reporter = GetComponent<Reporter>();
+            m_reporter.allowGestureToShow = GameEntry.IsGMRuntimeEnabled;
             DontDestroyOnLoad(gameObject);
         }
 
@@ -96,8 +97,10 @@ namespace Game
         private void Update()
         {
             if (m_instance != this) return;
-            // 桌面和模拟器可直接使用快捷键，不再要求必须通过画圈识别。
-            if (Input.GetKeyDown(KeyCode.F8)) ToggleWindow();
+            bool allowShortcut = GameEntry.IsGMRuntimeEnabled;
+            if (m_reporter != null) m_reporter.allowGestureToShow = allowShortcut;
+            // 仅在编辑器或已开启 GM 时允许通过 F8 快捷键和画圈手势唤出日志。
+            if (allowShortcut && Input.GetKeyDown(KeyCode.F8)) ToggleWindow();
             if (Time.unscaledTime < m_nextInputCheck) return;
             m_nextInputCheck = Time.unscaledTime + INPUTCHECKINTERVAL;
             EnsureInput();

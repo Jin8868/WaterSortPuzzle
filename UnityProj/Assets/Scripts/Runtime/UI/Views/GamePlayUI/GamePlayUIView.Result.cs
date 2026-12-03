@@ -133,6 +133,7 @@ namespace Game.UI
                     owner.m_controller.SortedBottleCount,
                     owner.m_controller.PourStepCount,
                     stars,
+                    level.OptimalSteps,
                     nextLevelID > 0,
                     ReturnToSelectionAsync,
                     EnterNextLevelAsync,

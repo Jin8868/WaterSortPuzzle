@@ -80,7 +80,6 @@ namespace Game.WaterSortPuzzle
                         // 来源页完成清理后再发起本次展示，避免结算关闭时取消新的广告。
                         if (showReturnAd && !cancellationToken.IsCancellationRequested)
                             WaterSortWeChatAds.ShowInterstitial();
-                        WaterSortWeChatAds.CancelPreparation();
                     }
                 }
                 else

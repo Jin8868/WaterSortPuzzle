@@ -8,6 +8,7 @@ namespace Game.UI
     {
         [SerializeField] private Button m_replayButton; // 从初始棋盘重玩当前关卡。
         [SerializeField] private WaterSortStarRow m_starRow; // 当前一局的结算星级。
+        [SerializeField] private WaterSortStarGoalList m_starGoalList; // 结算三行三星达成条件列表。
 
         // <alloy-generated-bindings>
         // 此区块由 AlloyFramework UI 生成器维护，请勿手动修改。
@@ -51,5 +52,6 @@ namespace Game.UI
 
         internal Button ReplayButton => m_replayButton;
         internal WaterSortStarRow StarRow => m_starRow;
+        internal WaterSortStarGoalList StarGoalList => m_starGoalList;
     }
 }

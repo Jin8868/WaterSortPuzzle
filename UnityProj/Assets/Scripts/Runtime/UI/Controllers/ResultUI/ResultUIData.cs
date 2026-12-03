@@ -11,6 +11,7 @@ namespace Game.UI
         public int SortedBottleCount { get; }
         public int PourStepCount { get; }
         public int? StarCount { get; }
+        public int OptimalSteps { get; }
         public bool HasNextLevel { get; }
         internal Func<UniTask> ReturnToSelection { get; }
         internal Func<UniTask> EnterNextLevel { get; }
@@ -22,6 +23,7 @@ namespace Game.UI
             int sortedBottleCount,
             int pourStepCount,
             int? starCount,
+            int optimalSteps,
             bool hasNextLevel,
             Func<UniTask> returnToSelection,
             Func<UniTask> enterNextLevel,
@@ -32,6 +34,7 @@ namespace Game.UI
             SortedBottleCount = sortedBottleCount;
             PourStepCount = pourStepCount;
             StarCount = starCount;
+            OptimalSteps = optimalSteps;
             HasNextLevel = hasNextLevel;
             ReturnToSelection = returnToSelection;
             EnterNextLevel = enterNextLevel;

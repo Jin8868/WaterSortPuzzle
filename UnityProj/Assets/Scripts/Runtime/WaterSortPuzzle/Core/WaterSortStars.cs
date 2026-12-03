@@ -2,6 +2,8 @@ namespace Game.WaterSortPuzzle
 {
     internal static class WaterSortStars
     {
+        internal const int TWOSTAREXTRAMOVES = 3; // 二星相对最优步数允许额外多出的步数。
+
         internal static int? Calculate(LevelSummary level, bool completed, int moveCount)
         {
             // 无尽挑战使用积分记录，没有基于最优步数的星级。
@@ -18,7 +20,7 @@ namespace Game.WaterSortPuzzle
             if (moveCount <= level.OptimalSteps)
                 return 3;
 
-            return moveCount - level.OptimalSteps <= 3 ? 2 : 1;
+            return moveCount - level.OptimalSteps <= TWOSTAREXTRAMOVES ? 2 : 1;
         }
     }
 }
