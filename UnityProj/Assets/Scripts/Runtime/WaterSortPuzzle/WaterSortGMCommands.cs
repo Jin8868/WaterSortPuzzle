@@ -45,6 +45,25 @@ namespace Game.WaterSortPuzzle
         }
 
         [Preserve]
+        [GMCommand("开启全程提示")]
+        private void StartFullHints()
+        {
+            UIManager manager = UIManager.Instance;
+
+            // 由当前玩法实例确认是否可以启用，再收起 GM 面板。
+            if (manager == null
+                || !manager.TryGet(GameUI.GamePlayUI, out UIHandle<GamePlayUIController> handle)
+                || !handle.IsValid
+                || !handle.Controller.StartFullHints())
+            {
+                Debug.LogWarning("请在正在进行的非无尽关卡中开启全程提示。");
+                return;
+            }
+
+            manager.CloseAsync("GMPanelUI").Forget(Debug.LogException);
+        }
+
+        [Preserve]
         [GMCommand("跳转关卡（关卡 ID）")]
         private void JumpToLevel(string input)
         {

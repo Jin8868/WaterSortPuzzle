@@ -12,8 +12,10 @@ namespace Game.UI
     {
         private const int HINTSEARCHMILLISECONDS = 3000; // 每次提示求解的实际时间上限。
         private const int REWARDHINTSTEPS = 5; // 一次激励视频提示提供的步数。
+        [SerializeField] private HintHandGraphic m_hintHand; // 棋盘上方的方向引导手势。
 
         private WaterSortSolution m_hintPlan; // 对应当前瓶子顺序的最短路径。
+        private List<BottleData> m_expectedHintBoard; // 当前路线执行到下一步之前的预期水层。
         private int m_hintIndex; // 路径中下一次尚未完成的倒水。
         private int m_hintRemaining; // 本轮剩余提示步数，-1 表示持续引导至通关。
         private int m_hintAllowance; // 本关剩余免费开启次数，与本轮的指引步数独立。
@@ -68,6 +70,16 @@ namespace Game.UI
             RefreshButtons();
         }
 
+        internal bool StartFullHints()
+        {
+            if (!CanPlay || m_controller.LevelID <= 0 || m_controller.IsInfinity)
+                return false;
+
+            ResetIdleTip();
+            BeginHintSearch(-1);
+            return true;
+        }
+
         private void ResetHintAllowance()
         {
             // 重置或重新进入时沿用本关额度，无尽模式始终不支持提示。
@@ -97,6 +109,8 @@ namespace Game.UI
 
         private void BeginHintSearch(int steps)
         {
+            // 新请求总是从此刻的棋盘求解，包括从限步提示切换到 GM 全程提示。
+            StopHints();
             m_hintRemaining = steps;
             m_hintsUsed = 0;
             m_hintPending = true;
@@ -126,6 +140,7 @@ namespace Game.UI
             m_hintRemaining = 0;
             m_hintPending = false;
             m_hintPlan = null;
+            m_expectedHintBoard = null;
             m_hintIndex = 0;
             m_hintsUsed = 0;
             m_guidedPour = null;
@@ -138,6 +153,7 @@ namespace Game.UI
         {
             // 旧搜索退出前保留令牌，连续点击时最多运行一个搜索。
             m_hintSearch?.Cancel();
+            m_hintHand.Hide();
             foreach (BottleCell cell in m_liveCells)
                 cell.SetHint(false);
         }
@@ -239,8 +255,10 @@ namespace Game.UI
                 return;
             }
 
-            if (m_hintPlan == null)
+            if (m_hintPlan == null || !MatchesHintBoard(bottles))
             {
+                m_hintPlan = null;
+                m_expectedHintBoard = null;
                 SearchHintsAsync(bottles).Forget();
                 return;
             }
@@ -251,9 +269,49 @@ namespace Game.UI
                 remainingSteps = Math.Min(remainingSteps, m_hintRemaining);
 
             var step = m_hintPlan.Steps[m_hintIndex];
-            m_cells[bottles[step.SourceIndex]].SetHint(true, isSource: true);
-            m_cells[bottles[step.TargetIndex]].SetHint(true);
+            // 清除之前选中的瓶子，确保点击闪烁源瓶只会选中它。
+            m_controller.ClearSelection();
+            AdvanceExpectedHintBoard(step);
+            BottleCell source = m_cells[bottles[step.SourceIndex]];
+            BottleCell target = m_cells[bottles[step.TargetIndex]];
+            source.SetHint(true, isSource: true);
+            target.SetHint(true);
+            m_hintHand.Show((RectTransform)source.transform, (RectTransform)target.transform);
             UpdateHintLabel($"提示 {m_hintsUsed + 1}/{m_hintsUsed + remainingSteps}\n闪烁 → 常亮");
+        }
+
+        private bool MatchesHintBoard(IReadOnlyList<BottleData> bottles)
+        {
+            if (m_expectedHintBoard == null || m_expectedHintBoard.Count != bottles.Count)
+                return false;
+
+            // 同色瓶也须按画面顺序逐层匹配，隐藏层决定本次最多能倒出多少。
+            for (int index = 0; index < bottles.Count; index++)
+            {
+                BottleData actual = bottles[index];
+                BottleData expected = m_expectedHintBoard[index];
+                if (actual.InvisibleCount != expected.InvisibleCount || actual.Colors.Count != expected.Colors.Count)
+                    return false;
+                for (int layer = 0; layer < actual.Colors.Count; layer++)
+                {
+                    if (actual.Colors[layer] != expected.Colors[layer])
+                        return false;
+                }
+            }
+            return true;
+        }
+
+        private void AdvanceExpectedHintBoard(WaterSortStep step)
+        {
+            BottleData source = m_expectedHintBoard[step.SourceIndex];
+            BottleData target = m_expectedHintBoard[step.TargetIndex];
+            int color = source.TopColor;
+            while (source.Colors.Count > source.InvisibleCount && source.TopColor == color && !target.IsFull())
+            {
+                source.Colors.RemoveAt(source.Colors.Count - 1);
+                target.Colors.Add(color);
+            }
+            source.InvisibleCount = Math.Min(source.InvisibleCount, Math.Max(0, source.Colors.Count - 1));
         }
 
         private async UniTask SearchHintsAsync(IReadOnlyList<BottleData> bottles)
@@ -307,6 +365,7 @@ namespace Game.UI
                     else
                     {
                         m_hintPlan = plan;
+                        m_expectedHintBoard = snapshot;
                         m_hintIndex = 0;
                         m_hintPending = true;
                     }

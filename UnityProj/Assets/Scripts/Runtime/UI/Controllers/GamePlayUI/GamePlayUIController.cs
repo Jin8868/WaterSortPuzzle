@@ -21,6 +21,11 @@ namespace Game.UI
             View.StartLevel(levelID);
         }
 
+        internal bool StartFullHints()
+        {
+            return View.StartFullHints();
+        }
+
         protected override UniTask OnPrepareAsync(UIEmptyData data, CancellationToken cancellationToken)
         {
             return View.PrepareGameplayAsync(cancellationToken);

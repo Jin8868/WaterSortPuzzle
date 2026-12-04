@@ -376,6 +376,12 @@ namespace Game.WaterSortPuzzle
             return null;
         }
 
+        internal void ClearSelection()
+        {
+            if (m_selectedBottle != null)
+                SetSelection(null);
+        }
+
         private void SetSelection(BottleData bottle)
         {
             m_selectedBottle = bottle;

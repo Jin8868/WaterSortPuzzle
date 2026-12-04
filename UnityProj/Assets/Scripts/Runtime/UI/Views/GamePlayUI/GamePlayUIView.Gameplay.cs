@@ -7,11 +7,12 @@ using AlloyFramework.UI;
 using Cysharp.Threading.Tasks;
 using Game.WaterSortPuzzle;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.U2D;
 
 namespace Game.UI
 {
-    public sealed partial class GamePlayUIView
+    public sealed partial class GamePlayUIView : IPointerClickHandler
     {
         private readonly Dictionary<BottleData, BottleCell> m_cells = new Dictionary<BottleData, BottleCell>(); // 瓶子映射。
         private readonly List<BottleCell> m_liveCells = new List<BottleCell>(); // 包括正在滑出的实例。
@@ -37,6 +38,15 @@ namespace Game.UI
         private static WaterSortProgressModel Progress => ModelManager.Instance.Get<WaterSortProgressModel>();
         private bool CanPlay => m_playing && !m_navigating && m_confirmationRequest == null
             && !m_controller.IsStopped && !m_controller.RewardPending && !m_controller.InterstitialPending;
+
+        /// <summary>点击关卡空白处时取消当前选瓶。</summary>
+        /// <param name="eventData">本次鼠标或触屏点击事件。</param>
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            // 瓶子与按钮各自处理点击，背景的点击由玩法页接收。
+            if (eventData.button == PointerEventData.InputButton.Left && CanPlay)
+                m_controller.ClearSelection();
+        }
 
         internal async UniTask PrepareGameplayAsync(CancellationToken cancellationToken)
         {
