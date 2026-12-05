@@ -117,12 +117,16 @@ namespace Game.UI
             private readonly GamePlayUIView m_owner; // 发起结算的玩法页。
             private readonly int m_nextLevelID; // 普通关成功通关后可进入的后续关卡。
             private readonly int m_currentLevelID; // 此份结算对应的关卡编号。
+            private readonly bool m_isVictory; // 本份结算是否为胜利状态。
 
             internal ResultRequest(GamePlayUIView owner, int nextLevelID, CancellationTokenSource loading)
             {
                 m_owner = owner;
                 m_nextLevelID = nextLevelID;
                 m_currentLevelID = owner.m_controller.LevelID;
+                m_isVictory = owner.m_controller.IsInfinity
+                    ? owner.m_controller.Score > 0
+                    : owner.m_controller.IsCompleted;
                 Loading = loading;
                 LevelSummary level = WaterSortLevelCatalog.GetSummary(m_currentLevelID);
                 int? stars = WaterSortStars.Calculate(level, owner.m_controller.IsCompleted,
@@ -155,9 +159,12 @@ namespace Game.UI
 
             private UniTask ReplayAsync()
             {
-                // 重新加载同一关，开始独立的一局并重置计时与步数。
+                // 重新加载同一关，开始独立的一局并重置计时与步数；胜利结算点重玩时额外弹一次插屏。
                 if (CanSubmit)
+                {
                     m_owner.StartLevel(m_currentLevelID);
+                    ShowVictoryTransitionInterstitial();
+                }
 
                 return UniTask.CompletedTask;
             }
@@ -167,10 +174,24 @@ namespace Game.UI
                 if (!CanSubmit || m_nextLevelID <= 0 || !Progress.IsUnlocked(m_nextLevelID))
                     return;
 
-                // 读取期间可能返回选关页，只有原结算仍有效时才切换棋盘。
+                // 读取期间可能返回选关页，只有原结算仍有效时才切换棋盘；胜利结算点下一关时额外弹一次插屏。
                 await WaterSortLevelCatalog.LoadLevelAsync(m_nextLevelID, CancellationToken.None);
                 if (CanSubmit)
+                {
                     m_owner.StartLevel(m_nextLevelID);
+                    ShowVictoryTransitionInterstitial();
+                }
+            }
+
+            private void ShowVictoryTransitionInterstitial()
+            {
+                if (!m_isVictory)
+                    return;
+
+                // 在 StartLevel 清理旧结算之后触发新插屏，并在展示期间暂停新局计时。
+                WaterSortWeChatAds.ShowInterstitial();
+                m_owner.m_controller.InterstitialPending = WaterSortWeChatAds.IsInterstitialActive;
+                m_owner.RefreshButtons();
             }
         }
     }

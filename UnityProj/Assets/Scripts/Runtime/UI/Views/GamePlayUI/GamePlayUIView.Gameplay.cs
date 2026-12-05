@@ -426,7 +426,7 @@ namespace Game.UI
                 return $"挑战结束 · {m_controller.Score} 分";
             if (m_controller.IsTimedOut)
                 return "超时失败";
-            return "关卡完成";
+            return m_controller.IsCompleted ? "关卡完成" : "挑战失败";
         }
 
         private void HandleReverse()
@@ -490,18 +490,7 @@ namespace Game.UI
         private void HandleReset()
         {
             if (CanPlay)
-                OpenConfirmationAsync("重置关卡", "要重新开始当前关卡吗？", ResetWithInterstitial).Forget();
-        }
-
-        private void ResetWithInterstitial()
-        {
-            m_controller.Reset();
-            if (m_controller.IsStopped)
-                return;
-
-            WaterSortWeChatAds.ShowInterstitial();
-            m_controller.InterstitialPending = WaterSortWeChatAds.IsInterstitialActive;
-            RefreshButtons();
+                OpenConfirmationAsync("重置关卡", "重置将按失败结算，要放弃本局吗？", HandleFailedExit).Forget();
         }
 
         private void HandleBack()
@@ -515,20 +504,15 @@ namespace Game.UI
             if (!CanPlay)
                 return;
 
-            string description = m_controller.IsInfinity ? "要结束挑战并结算当前得分吗？" : "要返回选关界面吗？";
-            OpenConfirmationAsync("返回", description, HandleConfirmedBack).Forget();
+            string description = m_controller.IsInfinity ? "要结束挑战并结算当前得分吗？" : "返回将按失败结算，要放弃本局吗？";
+            OpenConfirmationAsync("返回", description, HandleFailedExit).Forget();
         }
 
-        private void HandleConfirmedBack()
+        private void HandleFailedExit()
         {
-            if (m_controller.IsInfinity)
-            {
-                m_controller.Stop();
-                HandleSettlement();
-                return;
-            }
-
-            ReturnToSelectionAsync().Forget();
+            // 游戏页内主动返回或重置统一按失败结算，通过 ResultUI 弹出插屏。
+            m_controller.Stop();
+            HandleSettlement();
         }
 
         private async UniTask OpenConfirmationAsync(string title, string description, Action onConfirm)
@@ -627,7 +611,7 @@ namespace Game.UI
             RefreshButtons();
             try
             {
-                await WaterSortNavigation.OpenSelectionAsync(showReturnAd: true);
+                await WaterSortNavigation.OpenSelectionAsync();
             }
             finally
             {

@@ -25,9 +25,9 @@ namespace Game.WaterSortPuzzle
             }
         }
 
-        internal static UniTask OpenSelectionAsync(bool showReturnAd = false)
+        internal static UniTask OpenSelectionAsync()
         {
-            return m_lifetime == null ? UniTask.CompletedTask : SwitchAsync(0, m_lifetime.Token, showReturnAd);
+            return m_lifetime == null ? UniTask.CompletedTask : SwitchAsync(0, m_lifetime.Token);
         }
 
         internal static UniTask OpenLevelAsync(int levelID)
@@ -59,8 +59,7 @@ namespace Game.WaterSortPuzzle
 
         private static async UniTask SwitchAsync(
             int levelID,
-            CancellationToken cancellationToken,
-            bool showReturnAd = false)
+            CancellationToken cancellationToken)
         {
             if (m_transition != null || cancellationToken.IsCancellationRequested) return;
             var transition = new UniTaskCompletionSource();
@@ -73,14 +72,11 @@ namespace Game.WaterSortPuzzle
                 {
                     bool leavingGameplay = manager.IsOpen(GameUI.GamePlayUI);
                     await manager.OpenAsync(GameUI.LevelSelectUI, cancellationToken);
-                    if (leavingGameplay)
-                    {
-                        if (manager.IsOpen(GameUI.GamePlayUI))
-                            await manager.CloseAsync(GameUI.GamePlayUI);
-                        // 来源页完成清理后再发起本次展示，避免结算关闭时取消新的广告。
-                        if (showReturnAd && !cancellationToken.IsCancellationRequested)
-                            WaterSortWeChatAds.ShowInterstitial();
-                    }
+                    if (leavingGameplay && manager.IsOpen(GameUI.GamePlayUI))
+                        await manager.CloseAsync(GameUI.GamePlayUI);
+                    // 每次进入选关页（含首次启动与从关卡返回）都弹出一次插屏。
+                    if (!cancellationToken.IsCancellationRequested)
+                        WaterSortWeChatAds.ShowInterstitial();
                 }
                 else
                 {
